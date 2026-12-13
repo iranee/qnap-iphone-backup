@@ -1,0 +1,61 @@
+iPhone备份（iPhoneBackup）1.06 修改说明
+This is a modified version of iosbackup. It is not an official upstream release.
+日期：2026-11-29
+
+一、来源和选型
+  基础项目：https://github.com/razeencheng/iosbackup
+  基础版本 v1.5.7，提交 2d9631b408a3217cbb388bee7e22fb9d5d43f88a。
+  主项目采用 AGPL-3.0-only，全文见 LICENSE；版本接口的提交号表示基础版本，不是本地修改的提交号。
+  保留 Go 业务后端、libimobiledevice 备份工具和外置 WebUI，不融合 AirVault 或 ios-backup-station 的完整后端。
+  公开 Lockdown 接口用于无线访问设置。
+  外置 WebUI 及其图片、图标从原分发包导入并经过修改；其应用及素材许可尚未确立，不冒称原创或套用 Go 后端的 AGPL。
+
+二、连接和设备信息
+  QPKG 使用 IPHONEBACKUP_WIFI_BACKEND=native，主程序监管包内 usbmuxd-private 和 netmuxd 两个进程。
+  usbmuxd-private 使用应用私有运行目录和配对目录；不创建系统 lockdown 链接，不接管系统通信端点。
+  netmuxd 的 --upstream-usbmuxd 指向私有 USB Unix 端点，--plist-storage 使用同一配对目录。
+  USB 和 Wi-Fi 命令均经 netmuxd 的统一 Unix 端点，保留 -u 设备选择及 -n 网络传输选择；不启用 netmuxd TCP 监听。
+  采用固定 netmuxd 提交 ac8da97420c2ab1f05efcf62b3c7aa0f9c596336，保留既有补丁；该提交已支持 upstream，不因 Cargo 显示版本较旧而降级。
+  保留 netmuxd heartbeat，以及备份期间由 ideviceassertion 获取、续租和释放的 assertion_agent 防休眠请求。
+  统一服务启停使 USB/Wi-Fi 旧观测失效；设备任务保留超时、应用退出取消及连接重启互斥。
+  POST /api/wifi-setup/{udid} 要求管理员认证、防跨站令牌、在线 USB 设备和无并发设备任务；先验证配对，再执行 idevicewifi。
+  idevicewifi 仅选择 USB，设置 EnableWifiConnections 后严格回读布尔值；进程成功且回读 true 才报告开启。
+  明确不支持无线同步时不写入；缺少 SupportsWifiSyncing 标志本身不作为禁止调用标准接口的依据。
+  无线准备失败不把已成功的 USB 配对改为失败，也不自动开始备份；开启无线访问不等于无线连接或无线备份验收通过。
+  设备详情直接读取 root、磁盘和无线 domain，每轮各至多一次；XML 采集与解析均限制为 1 MiB，不打印原始设备输出。
+  容量使用 TotalDiskCapacity 与 AmountDataAvailable；缺失或失败使用 null，电量和充电状态使用独立 known 标志，不把未知显示为零。
+
+三、网页和存储
+  网页资源位于 shared/webui，构建源位于 internal/app/templates 和 internal/app/static，不嵌入 Go 二进制。
+  首次使用向导的五张插图和页面左上角图标按原导入图片的构图改绘为 SVG，原 PNG 不再随向导分发；改绘不改变导入素材许可尚未确立的状态。
+  JS、CSS 和图片更新后刷新网页；HTML 模板和词条更新后需重启应用，不必重编 Go。
+  保留中文默认值、多语言、任务与停止保持、恢复自动调度、历史、目录、通知及备份加密功能；没有因此开启实验性恢复操作。
+  新增设备详情和“启用 Wi-Fi 连接”入口，区分请求失败、回读失败、已开启和当前通过 Wi-Fi 连接。
+  仅允许在 QTS 登记共享内选择目录；读取 /etc/config/smb.conf，不修改共享、账户或宿主权限。
+  存储位置变更需重启，不自动迁移旧数据；网页管理员认证独立于 QTS 登录认证。
+
+四、构建与对应源码
+  包名 iPhoneBackup、显示名 iPhone备份、作者 bbis、版本 1.06、端口 18787，仅支持 x86_64。
+  保留普通 403 的原位错误、设置分组保存、连接恢复提示和首次使用向导入口；首页仅读缓存。
+  历史详情接入固定保留、取消固定预览与二次确认、清单检查及精确任务取消、一次性导出及取消；写入前校验设备、修订号和令牌，窗口关闭后丢弃迟到响应。
+  清单检查不验证全部文件内容，不写手机；历史分类浏览与还原尚未接入。导出链接准备后五分钟有效，不支持续传；服务器传输结束不等于浏览器已保存文件。
+  新增历史文案包含英语、日语、德语、法语和西班牙语翻译。
+  外置资源源文件与发行副本双向核对；资源缓存标识为 1.06-20261129-native-1，原始导入记录保留在 native-webui-manifest.json 中。
+  package_routines 保持为空，服务脚本为 shared/iphone-backup.sh；不再轮转覆盖旧日志。
+  Windows Go 1.27.4 构建主程序，GOOS=linux、GOARCH=amd64、GOAMD64=v1、CGO_ENABLED=0。
+  C/Rust 工具沿用私有 musl 构建环境及固定源码；新增 idevicewifi 静态程序，不向宿主或 NAS 安装系统包。
+  source/native/archives、sources.lock.json、alpine、cargo-vendor.tar.gz 和 relink 保存原生源码、固定依赖、补丁及重新链接材料。
+  source/iphonebackup/third_party 与 shared/licenses 保存版权和许可资料；去除运行品牌不改变第三方版权。
+  source/qdk-2.5.3 保存原版 QDK；build.sh 使用工程内固定 QDK，不要求向系统安装 QDK。
+  qpkg_encrypt 从相同固定官方包提取到 verification/qdk-host，仅供本机构建；来源、SHA256 和解压命令见 source/qdk-2.5.3/source.json，不随运行包安装。
+  tools/build-go.ps1、build-native.py、build-native.sh 为构建入口；tools/audit-static.py 检查 ELF64 x86_64、无 PT_INTERP、无 DT_NEEDED。
+  不维护 Docker 或群晖发行流程；旧上游仓库合同测试以 upstream_repo 标签保留，默认回归改查本 QNAP 工程的元数据、补丁、许可和载荷。
+
+五、验证与安装边界
+  verification 保存本轮本机构建、合成测试及校验记录；各结果以所记录文件版本和测试范围为准。
+  合成设备、私有通信端点和模拟服务不是 QTS、USB 手机或无线备份真机验收。
+  浏览器面板不可见时只能报告页面结构和接口检查，不能声称已完成点击与截图验收。
+  本轮未连接 SSH、手机或 NAS，未安装、升级或运行生产应用，未提交、推送或发布。
+  同名 iPhoneBackup 安装属于升级；旧 iOSBackup 属不同应用标识，两者不可同时写同一份数据。
+  保留旧工程和安装包不等于备份 NAS 数据。原版 QDK 安装、卸载及业务内部仍有清理行为，不承诺符合 NAS 禁删除条件。
+  静态链接不消除内核、USB 权限、设备信任、同网段发现及 QTS 服务管理的依赖；真实拔线连接与完整 Wi-Fi 备份须另经授权验证。
