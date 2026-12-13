@@ -1,0 +1,23 @@
+iPhone Backup for QNAP
+This is a modified version of iOS Backup, packaged as a QNAP QPKG. It is
+not an official upstream release. The modifications are described in
+source/iphonebackup/QNAP-MODIFICATIONS.txt.
+
+Licensed under AGPL-3.0-only; the complete license is in LICENSE.
+Third-party components and trademark notes are in THIRD_PARTY_NOTICES.md.
+
+The notice of the original work follows, unchanged. File names in it refer
+to the upstream repository.
+
+------------------------------------------------------------------------
+
+iOS Backup
+Copyright (C) 2025-2026 Razeen Cheng
+
+This product is licensed under AGPL-3.0-only. The complete license is in
+LICENSE. It includes separately licensed third-party software; see
+THIRD_PARTY_NOTICES.md and third_party/components.lock.json.
+
+No trademark rights are granted by this notice. This product is not
+affiliated with, sponsored by, or endorsed by Apple Inc. Apple, iOS,
+iPhone, and iPad are trademarks of Apple Inc. See TRADEMARKS.md.
