@@ -1,0 +1,435 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"html/template"
+	"io"
+	"io/fs"
+	"iphonebackup/internal/backupstore"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// 工具路径默认沿用容器镜像布局；applyRuntimeConfig 按 IPHONEBACKUP_TOOLS_DIR 在启动时改写一次。
+var (
+	cmdIdeviceID      = "/usr/local/bin/idevice_id"
+	cmdIdevicePair    = "/usr/local/bin/idevicepair"
+	cmdIdeviceInfo    = "/usr/local/bin/ideviceinfo"
+	cmdIdevicebackup2 = "/usr/local/bin/idevicebackup2"
+	cmdUSBMuxd        = "/usr/local/bin/usbmuxd"
+)
+
+// usbmuxd2 与 libimobiledevice 把这些位置写死在程序里，改环境变量也不会生效。
+const (
+	dirLockdown = "/var/lib/lockdown"
+	dirRun      = "/var/run"
+
+	usbmuxdSocketPath = "/var/run/usbmuxd"
+	usbmuxdPIDPath    = "/var/run/usbmuxd.pid"
+)
+
+const (
+	connectionModeAuto = "auto"
+	connectTypeUSB     = "usb"
+	connectTypeNetwork = "network"
+)
+
+// Device 设备信息结构
+type device struct {
+	UDID            string        `json:"udid"`
+	Name            string        `json:"name"`
+	DeviceType      string        `json:"device_type"`
+	Connection      string        `json:"connection"`
+	LastBackup      time.Time     `json:"last_backup"`
+	IsOnline        bool          `json:"is_online"`
+	PresenceUnknown bool          `json:"presence_unknown"`
+	LastSeen        time.Time     `json:"last_seen"`
+	BatteryLevel    int           `json:"battery_level"`
+	BatteryKnown    bool          `json:"battery_known"`
+	IsCharging      bool          `json:"is_charging"`
+	ChargingKnown   bool          `json:"charging_known"`
+	Details         deviceDetails `json:"details"`
+	// 仅标记显示用的 UDID 兜底，不序列化；不能根据名称文本猜测来源。
+	nameIsFallback bool
+	// Wi-Fi 设置成功提交的修订号，由 app.mu 保护；防止旧详情覆盖该字段。
+	wifiSetupRevision uint64
+	// Captured by a live-media lease, not a global mux generation.
+	liveMediaGeneration uint64
+	// Only an explicit discovery pairing request can attach this capability.
+	registration *deviceRegistrationAttempt
+}
+
+// BackupConfig 备份配置结构
+type backupConfig struct {
+	RegistrationState     string             `json:"registration_state,omitempty"`
+	HistoryPolicyPending  bool               `json:"history_policy_pending,omitempty"`
+	History               backupstore.Policy `json:"history"`
+	UDID                  string             `json:"udid"`
+	ConnectionMode        string             `json:"connection_mode"`
+	Name                  string             `json:"name"`
+	DeviceType            string             `json:"device_type,omitempty"` // 移除设备后保留型号，供恢复面板展示
+	StartTime             string             `json:"start_time"`
+	EndTime               string             `json:"end_time"`
+	BackupInterval        int                `json:"backup_interval"` // 小时
+	MinBatteryLevel       int                `json:"min_battery_level"`
+	OnlyWhenCharging      bool               `json:"only_when_charging"`
+	BackupDirectory       string             `json:"backup_directory"`
+	AutoBackupEnabled     bool               `json:"auto_backup_enabled"`
+	AutoBackupHold        bool               `json:"auto_backup_hold,omitempty"`
+	AutoBackupHoldVersion string             `json:"auto_backup_hold_version,omitempty"`
+	LastBackup            time.Time          `json:"last_backup"`
+	NetworkAddress        string             `json:"network_address,omitempty"`        // 可选：Wi-Fi/Tailscale IP（跨子网用）；零值安全
+	LastBackupConnection  string             `json:"last_backup_connection,omitempty"` // 上次备份的连接类型（usb/network）；零值安全
+	RestoreEnabled        bool               `json:"restore_enabled,omitempty"`        // 每设备恢复开关，默认 false（关时 restore 端点 403）
+	RemovedAt             *time.Time         `json:"removed_at,omitempty"`             // 可恢复移除时间；非空时不发现、不展示、不执行任务
+}
+
+// BackupLog 备份日志结构
+type backupLogEntry struct {
+	UDID      string    `json:"udid"`
+	Timestamp time.Time `json:"timestamp"`
+	Status    string    `json:"status"`
+	Message   string    `json:"message"`
+}
+
+const (
+	pairingStateUnknown         = "unknown"
+	pairingStateChecking        = "checking"
+	pairingStateWaitingForTrust = "waiting_for_trust"
+	pairingStatePaired          = "paired"
+	pairingStateFailed          = "failed"
+
+	backupStateIdle        = "idle"
+	backupStateStarting    = "starting"
+	backupStateRunning     = "running"
+	backupStateSucceeded   = "succeeded"
+	backupStateFailed      = "failed"
+	backupStateInterrupted = "interrupted"
+	backupStateStopping    = "stopping"
+	backupStateStopped     = "stopped"
+)
+
+// deviceOperationState 是配对与备份操作的内存态。它通过 /api/events 发布，
+// 不写入配置文件；已有成功备份可由 LastBackup 恢复，瞬时错误在进程重启后清空。
+type deviceOperationState struct {
+	PairingState            string
+	PairingErrorCode        string
+	PairingError            string
+	BackupState             string
+	BackupErrorCode         string
+	LastBackupError         string
+	LastBackupMessageCode   string
+	LastBackupMessageParams map[string]any
+	pairingAlert            pairingAlertState
+	pairingCheck            uint64
+}
+
+type muxLifecycleState uint8
+
+const (
+	muxStopped muxLifecycleState = iota
+	muxStarting
+	muxRunning
+	muxStopping
+)
+
+// App 应用结构
+type application struct {
+	// 状态发布和订阅首帧共用顺序；锁内不做客户端网络写入。
+	statusPublishMu sync.Mutex
+
+	historyHTTP         *historyService
+	backupIndex         *backupIndexCoordinator
+	backupIndexStatuses map[string]backupIndexBrief
+	backupIndexClosed   bool
+	devices             map[string]*device
+	// USB candidates never enter devices/configs until registration commits.
+	discoveryDevices map[string]*device
+	// Read-only media ownership and bounded listing cache; all protected by mu.
+	liveMediaReaders     map[string]int
+	liveMediaSnapshots   map[string]liveMediaSnapshot
+	liveMediaGenerations map[string]uint64
+	liveLists            *liveListService // Bounded background browse tasks, protected by mu.
+	previewCache         previewCache     // Lazy, local JPEG cache; owns its own I/O mutex.
+	historyLookup        historyLookupMemo
+	configs              map[string]*backupConfig
+	// 手动备份未接电源时的最低电量，按设备存；缺省见 defaultManualMinBattery。protected by mu.
+	manualMinBatteryLevels map[string]int
+	// configPersistMu 串行化“快照 -> 落盘 -> 发布”事务，避免并发保存丢失更新。
+	configPersistMu         sync.Mutex
+	backupTransferUncertain bool
+	configStore             *backupConfigStore
+	authManager             *authManager
+	csrfManager             *csrfManager
+	sseLimiter              *sseLimiter
+	// rootCtx 是所有后台 worker 与进程 supervisor 的共同父生命周期。
+	rootCtx       context.Context
+	now           func() time.Time // 可选测试时钟；启动后不替换函数本身。
+	runtimeConfig runtimeConfig
+	runtimeLog    io.Writer
+	// 独立于 mu：业务日志可能在持有应用状态锁时写入。
+	deviceLogsMu                 sync.Mutex
+	deviceLogs                   map[string]*deviceOperationLog
+	enableExperimentalOperations bool
+	paths                        appPaths
+	// usbmuxd2 / netmuxd 进程监督句柄（均由 superviseMux 管理，单 goroutine + 单 cancel）
+	usbMuxLifecycleMu         sync.Mutex
+	usbMuxState               muxLifecycleState
+	usbMuxGeneration          uint64
+	usbmuxdCancel             context.CancelFunc // usbmuxd2 supervisor 取消
+	usbmuxdDone               chan struct{}      // usbmuxd2 supervisor 退出信号
+	netMuxLifecycleMu         sync.Mutex
+	netMuxState               muxLifecycleState
+	netMuxGeneration          uint64
+	netmuxdCancel             context.CancelFunc // netmuxd supervisor 取消
+	netmuxdDone               chan struct{}      // netmuxd supervisor 退出信号
+	usbDiscoveryMu            sync.Mutex
+	usbDiscoveryToken         string
+	usbDiscoveryDeadline      int64
+	usbRestoreHoldMu          sync.Mutex
+	usbRestoreHolds           int // usbRestoreHoldMu 保护；正在写手机的还原任务数
+	muxRestartMu              sync.Mutex
+	connectionClosed          bool
+	connectionRecoveryWorkers sync.WaitGroup
+	connectionRefreshPending  bool
+	connectionRefreshRevision uint64
+	connectionPublishMu       sync.Mutex
+	connectionServices        [2]connectionService
+	connectionFlights         [2]*connectionFlight
+	connectionRevision        uint64
+	connectionRecoveryActive  bool
+	connectionTasks           int
+	// Per-device task/command references and config switch exclusion, protected by mu.
+	deviceConnectionTasks   map[string]int
+	connectionModeChanging  map[string]bool
+	detailRefreshMu         sync.Mutex
+	mu                      sync.RWMutex
+	nextTemplate            *template.Template
+	loginTemplate           *template.Template
+	onboardingTemplate      *template.Template
+	notificationsTemplate   *template.Template
+	webUI                   fs.FS
+	uiCatalog               map[string]map[string]string
+	uiCatalogScript         []byte
+	backupInProgress        map[string]bool // 备份及其他互斥操作共用的占用标志
+	restoreTargets          map[string]bool // mu 保护；正在被还原写入的手机，期间不读它的信息、不开 USB 发现窗口
+	pairingInProgress       map[string]bool // mu 保护；允许 pair 的流程独占设备，直到子进程退出
+	historyReviewInProgress map[string]bool // 仅用于区分历史检查的界面状态
+	startupState            string
+	backupStorage           *backupStorage
+	backupGenerations       *generationStore
+	backupJobRecords        *backupJobStore
+	restoreInitMu           sync.Mutex
+	restoreSubmitMu         sync.Mutex
+	restoreRecords          *restoreTaskStore
+	restoreRecordsErr       error
+	restoreRecordsLoaded    bool
+	restorePreviews         map[string]restorePreview
+	restoreWorkers          sync.WaitGroup
+	nativeOperations        map[string]nativeOperation    // 有界、仅本进程；受 mu 保护，不存凭据或命令输出
+	backupTransfers         map[string]*backupTransferRun // 每台设备至多一个在跑的迁移；受 mu 保护，仅本进程
+	backupCheckResults      map[string]backupCheckResult
+	backupChecks            map[string]*backupCheckRun
+	backupJobs              map[string]*backupJob
+	backupHolds             map[string]backupHold
+	checkInProgress         map[string]bool // 跟踪正在检查备份条件的设备
+	deviceOperationStates   map[string]deviceOperationState
+	pairingCheckSequence    uint64
+	backupProgress          map[string]backupProgress
+	backupProgressBroadcast map[string]time.Time
+	// Lock order: preferencesMu -> notification store -> app.mu -> Manager.mu.
+	// Store locks are released before app.mu; never acquire preferencesMu under app.mu.
+	// Serializes preference commits and notification configuration save/publication.
+	preferencesMu           sync.RWMutex
+	language                string               // Instance preference, protected by preferencesMu.
+	notificationManager     *notificationManager // 通知管理器
+	notificationConfigStore *notificationConfigStore
+	secretStore             secretStore // 备份密码加密存储（缺密钥时为降级 store；测试中可能为 nil）
+	// cmdRunner 可注入的 exec runner（nil 时使用 defaultCmdRunner）；测试时注入 mock
+	cmdRunner        cmdRunner
+	wifiProxyStarter func(context.Context, string) (deviceProxy, error)
+	// streamCmdRunner 用于长时间/大输出命令；nil 时使用真实流式 exec。
+	streamCmdRunner streamCmdRunner
+	// backupCommand 是外部备份工具的构造边界；nil 时执行固定路径的真实工具。
+	backupCommand func(context.Context, string, ...string) *execCmd
+	// reachProbe 可注入的 IP 可达性探测（nil 时使用真实 wifiReachable）；测试时注入避免真实拨号
+	reachProbe func(ip string) (bool, string)
+	// networkIPLookup 测试可注入 netmuxd 的地址快照；生产读取 ListDevices。
+	networkIPLookup      func(context.Context) (map[string]string, error)
+	networkRecoveryMu    sync.Mutex                      // 单次恢复循环串行，网络 I/O 不占用 app.mu
+	networkRecovery      map[string]networkRecoveryState // app.mu 保护；仅内存缓存
+	networkRegistrations map[string]bool                 // app.mu 保护；同一设备禁止重复注册
+	// muxProcFactory 可注入的进程工厂（nil 时使用真实 exec）；测试时注入 fake
+	muxProcFactory func(ctx context.Context, name string, args ...string) muxProcess
+	// powerAssertionStarter 启动 Wi-Fi WirelessSync assertion helper；测试时注入 fake。
+	powerAssertionStarter       powerAssertionStarter
+	powerAssertionRenewInterval time.Duration
+	// watchdogBaseDelay 看门狗退避基数（0 时使用 watchdogInitDelay）；测试时调小以加速
+	watchdogBaseDelay time.Duration
+	// hub SSE 广播总线；lastSnapshotJSON 上次广播的快照（用于 diff，仅变化时推）
+	hub                        *eventHub
+	lastSnapshotJSON           string
+	deviceRefreshGeneration    uint64
+	backupSem                  *backupSem // 全局备份并发闸：限制同时运行的 idevicebackup2 数量
+	activeDeviceCommands       map[string]*activeDeviceCommand
+	deviceCalls                deviceTrace // 开发诊断用的有界外部调用记录
+	deviceOfflineSince         map[string]time.Time
+	devicePresenceMissingSince map[string]time.Time
+	deviceRemovalPending       map[string]bool
+	// manifestRows 可注入，生产默认使用 sqlite3 流式读取 Manifest.db。
+	manifestRows     backupManifestRowStreamer
+	storageMu        sync.Mutex
+	storageReady     chan runtimeConfig
+	storageError     bool
+	storageCommitted bool
+	// 应用在线更新。appUpdate 自带互斥锁，不与 mu 嵌套持有。
+	appUpdate appUpdateState
+	// requestRestart 请求优雅停机后原地重启；由 bootstrap 的 run 包装设置，测试可替换。
+	requestRestart func()
+	restartPending atomic.Bool
+}
+
+// NewApp 创建新的应用实例
+func newApplication() *application {
+	return newApplicationWithRuntime(context.Background(), defaultRuntimeConfig())
+}
+
+// NewAppWithRuntime 构造使用已校验配置和明确根生命周期的应用实例。
+func newApplicationWithRuntime(ctx context.Context, cfg runtimeConfig) *application {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	paths := newAppPaths(cfg)
+	app := &application{
+		devices:                      make(map[string]*device),
+		configs:                      make(map[string]*backupConfig),
+		rootCtx:                      ctx,
+		runtimeConfig:                cfg,
+		enableExperimentalOperations: cfg.EnableExperimentalOperations,
+		paths:                        paths,
+		configStore:                  newBackupConfigStore(paths.BackupConfigFile, []string{paths.BackupsRoot}),
+		notificationConfigStore:      newNotificationConfigStore(paths.NotificationConfigFile, nil),
+		authManager:                  newBootstrapAuthManager(cfg),
+		csrfManager:                  newEphemeralCSRFManager(),
+		sseLimiter:                   newSSELimiter(defaultSSEGlobalLimit, defaultSSEPerIPLimit),
+		backupInProgress:             make(map[string]bool),
+		restoreTargets:               make(map[string]bool),
+		checkInProgress:              make(map[string]bool),
+		deviceOperationStates:        make(map[string]deviceOperationState),
+		backupProgress:               make(map[string]backupProgress),
+		backupProgressBroadcast:      make(map[string]time.Time),
+		backupSem:                    newBackupSem(cfg.MaxHeavyJobs),
+		activeDeviceCommands:         make(map[string]*activeDeviceCommand),
+		deviceOfflineSince:           make(map[string]time.Time),
+		devicePresenceMissingSince:   make(map[string]time.Time),
+		deviceRemovalPending:         make(map[string]bool),
+	}
+	app.configStore.syncPortable = app.portableConfigWriter
+	if app.usesNativeDevices() {
+		app.configStore.syncUSBRegistered = usbRegisteredWriter(paths.RuntimeDir)
+		// Logging uses deviceLogsMu, never app.mu (registration holds app.mu).
+		app.configStore.reportUSBRegisteredError = func(err error) {
+			app.addErrorLog("SYSTEM", fmt.Sprintf("event=usb.registered_sync_failed reconnect_admission_unsynchronized=true error=%v", err))
+		}
+	}
+	app.initializeLanguagePreference()
+	if cfg.ShareConfigFile != "" {
+		app.configStore.rootsProvider = app.backupDirectoryRoots
+	}
+	return app
+}
+
+func cloneDevice(device *device) *device {
+	if device == nil {
+		return nil
+	}
+	copy := *device
+	return &copy
+}
+
+// devicesSnapshot 返回完全由调用方拥有的设备快照，禁止泄露内部可变指针。
+func (app *application) devicesSnapshot() map[string]*device {
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	snapshot := make(map[string]*device, len(app.devices))
+	for udid, device := range app.devices {
+		if app.isDeviceRegisteredUnsafe(udid) && !app.deviceRemovalPending[udid] {
+			snapshot[udid] = cloneDevice(device)
+		}
+	}
+	return snapshot
+}
+
+func cloneBackupConfig(config *backupConfig) *backupConfig {
+	if config == nil {
+		return nil
+	}
+	copy := *config
+	return &copy
+}
+
+func (app *application) notificationManagerSnapshot() *notificationManager {
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	return app.notificationManager
+}
+
+func (app *application) replaceNotificationManager(manager *notificationManager) *notificationManager {
+	app.preferencesMu.Lock()
+	defer app.preferencesMu.Unlock()
+	return app.replaceNotificationManagerLocked(manager)
+}
+
+// Caller holds preferencesMu, including throughout notification save transactions.
+func (app *application) replaceNotificationManagerLocked(manager *notificationManager) *notificationManager {
+	if manager != nil {
+		_ = manager.SetLanguage(app.languageLocked())
+	}
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	old := app.notificationManager
+	app.notificationManager = manager
+	return old
+}
+
+// RefreshDevicesStatus 轻量级设备状态刷新（不执行配对操作）
+// defaultBackupConfig 返回新设备的默认备份配置（唯一来源，避免多处漂移）。
+func (app *application) defaultBackupConfig(udid, name string) *backupConfig {
+	return &backupConfig{
+		History:           backupstore.Policy{Count: 3},
+		UDID:              udid,
+		ConnectionMode:    connectionModeAuto,
+		Name:              name,
+		StartTime:         "18:00",
+		EndTime:           "06:00",
+		BackupInterval:    24,
+		MinBatteryLevel:   20,
+		OnlyWhenCharging:  true,
+		BackupDirectory:   app.paths.BackupsRoot,
+		AutoBackupEnabled: false,
+		LastBackup:        time.Time{},
+	}
+}
+
+// applyBackupConfigDefaults 补齐旧版或部分配置缺少的必填字段。
+func (app *application) applyBackupConfigDefaults(cfg *backupConfig) {
+	defaults := app.defaultBackupConfig(cfg.UDID, cfg.Name)
+	cfg.ConnectionMode = cfg.connectionMode()
+	if cfg.History.Count == 0 {
+		cfg.History.Count = 2
+	}
+	if cfg.StartTime == "" {
+		cfg.StartTime = defaults.StartTime
+	}
+	if cfg.EndTime == "" {
+		cfg.EndTime = defaults.EndTime
+	}
+	if cfg.BackupInterval == 0 {
+		cfg.BackupInterval = defaults.BackupInterval
+	}
+	if cfg.BackupDirectory == "" {
+		cfg.BackupDirectory = defaults.BackupDirectory
+	}
+}

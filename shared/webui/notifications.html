@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="{{.Locale}}" data-system-locale="{{.Locale}}" data-timezone="{{.Timezone}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" data-light="#f2f2f7" data-dark="#000000">
+<script src="/static/js/theme-bootstrap.js?v={{.Version}}"></script>
+<script src="/static/js/touch-guard.js?v={{.Version}}"></script>
+<meta name="iphonebackup-csrf" content="{{.CSRFToken}}">
+<title data-i18n="page.notifications">{{t $.Locale "page.notifications"}}</title>
+<link rel="icon" href="/static/images/iphone-backup-b-blue.svg?v={{.Version}}" type="image/svg+xml">
+<link rel="manifest" href="/static/manifest.webmanifest?v={{.Version}}">
+<link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v={{.Version}}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{if eq .Locale "zh-CN"}}iPhone 备份{{else}}iPhone Backup{{end}}">
+<link rel="stylesheet" href="/static/css/app.css?v={{.Version}}">
+<link rel="stylesheet" href="/static/css/notifications.css?v={{.Version}}">
+<script src="/static/js/common-i18n.js?v={{.Version}}"></script>
+<script src="/static/ui-messages.js?v={{.Version}}"></script>
+<script src="/static/api-messages.js?v={{.Version}}"></script>
+</head>
+<body>
+<div id="sc" class="notifications-page">
+  <nav class="tb" data-i18n-aria="guide.management" aria-label="{{t $.Locale "guide.management"}}">
+    <a href="/#devs"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-phone"></use></svg><span data-i18n="guide.navDevices">{{t $.Locale "guide.navDevices"}}</span></a>
+    <a href="/#allbk"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-archive"></use></svg><span data-i18n="guide.navBackups">{{t $.Locale "guide.navBackups"}}</span></a>
+    <a href="/#alltasks"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-clock"></use></svg><span data-i18n="guide.navTasks">{{t $.Locale "guide.navTasks"}}</span></a>
+    <a href="/#logs"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-list"></use></svg><span data-i18n="guide.navLogs">{{t $.Locale "guide.navLogs"}}</span></a>
+  </nav>
+
+  <main class="pg root">
+    <header class="nb">
+      <div class="l"><a class="bb" data-back-control href="/#sys" data-i18n-title="notif.systemSettings" title="{{t $.Locale "notif.systemSettings"}}"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-arrow-left"></use></svg><span data-i18n="notif.systemSettings">{{t $.Locale "notif.systemSettings"}}</span></a></div>
+      <b class="nt" data-i18n="notif.title" data-i18n-title="notif.title" title="{{t $.Locale "notif.title"}}">{{t $.Locale "notif.title"}}</b>
+      <div class="r"><button type="button" id="notifSaveBtn" class="bb" disabled onclick="saveConfig()"><span data-i18n="notif.save">{{t $.Locale "notif.save"}}</span></button></div>
+    </header>
+
+    <div class="bd">
+      <div class="content-column">
+        <div class="page-heading">
+          <h1 data-i18n="notif.title">{{t $.Locale "notif.title"}}</h1>
+          <p class="section-description" data-i18n="notif.subtitle">{{t $.Locale "notif.subtitle"}}</p>
+          <button type="button" id="notifReloadBtn" class="button text-button" onclick="reloadConfig()"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-refresh"></use></svg><span data-i18n="notif.reload">{{t $.Locale "notif.reload"}}</span></button>
+        </div>
+        <div class="notification-status">
+          <span id="notifDirty" class="dirty-hint hidden" role="status" aria-live="polite"><span data-i18n="notif.unsaved">{{t $.Locale "notif.unsaved"}}</span></span>
+          <span id="notifStatus" role="status" aria-live="polite" tabindex="-1">{{t $.Locale "notif.loading"}}</span>
+          <span id="notifStatusDetail" class="status-detail" role="tooltip" hidden></span>
+        </div>
+
+        <fieldset id="notifSettings" disabled>
+          <div class="gp master-group">
+            <div class="rw master-row">
+              <div class="rx"><label for="masterToggle" class="row-title" data-i18n="notif.masterTitle">{{t $.Locale "notif.masterTitle"}}</label><p class="field-help" data-i18n="notif.masterBody">{{t $.Locale "notif.masterBody"}}</p></div>
+              <button type="button" id="masterToggle" class="sw" role="switch" aria-checked="false" data-i18n-aria="notif.masterTitle" aria-label="{{t $.Locale "notif.masterTitle"}}" onclick="toggleMaster()"></button>
+            </div>
+          </div>
+
+          <div id="channelsArea">
+            <section class="settings-section" aria-labelledby="channelsTitle">
+              <h2 id="channelsTitle" class="section-title" data-i18n="notif.channelsTitle">{{t $.Locale "notif.channelsTitle"}}</h2>
+              <div id="channels"></div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="rulesTitle">
+              <h2 id="rulesTitle" class="section-title" data-i18n="notif.rulesTitle">{{t $.Locale "notif.rulesTitle"}}</h2>
+              <p class="section-description" data-i18n="notif.rulesBody">{{t $.Locale "notif.rulesBody"}}</p>
+              <div id="rules" class="gp"></div>
+            </section>
+
+            <details class="gp templates-group">
+              <summary class="templates-summary"><span><span class="row-title" data-i18n="notif.templatesTitle">{{t $.Locale "notif.templatesTitle"}}</span><span class="field-help" data-i18n="notif.templatesBody">{{t $.Locale "notif.templatesBody"}}</span></span></summary>
+              <div class="template-variables"><code>${title}</code><code>${content}</code><code>${device_name}</code><code>${device_udid}</code><code>${timestamp}</code><code>${type}</code><code>${level}</code><code>${reason}</code><code>${diagnostics}</code><code>${execution_result}</code><code>${check_result}</code><code>${history_result}</code></div>
+              <div id="templates"></div>
+            </details>
+
+            <section class="settings-section" aria-labelledby="testTitle">
+              <h2 id="testTitle" class="section-title" data-i18n="notif.testTitle">{{t $.Locale "notif.testTitle"}}</h2>
+              <p class="section-description" data-i18n="notif.testUsesSaved">{{t $.Locale "notif.testUsesSaved"}}</p>
+              <div class="gp test-group">
+                <div class="test-actions">
+                  <select id="testType" class="iphonebackup-in" aria-labelledby="testTitle"><option value="backup_start" data-i18n="notif.evtStart">{{t $.Locale "notif.evtStart"}}</option><option value="backup_success" data-i18n="notif.evtSuccess">{{t $.Locale "notif.evtSuccess"}}</option><option value="backup_failed" data-i18n="notif.evtFailed">{{t $.Locale "notif.evtFailed"}}</option><option value="backup_check_attention" data-i18n="notif.evtCheck">{{t $.Locale "notif.evtCheck"}}</option><option value="backup_history_attention" data-i18n="notif.evtHistory">{{t $.Locale "notif.evtHistory"}}</option><option value="device_online" data-i18n="notif.evtOnline">{{t $.Locale "notif.evtOnline"}}</option><option value="device_offline" data-i18n="notif.evtOffline">{{t $.Locale "notif.evtOffline"}}</option><option value="system_error" data-i18n="notif.evtError">{{t $.Locale "notif.evtError"}}</option></select>
+                  <button type="button" id="notifTestBtn" class="bt" disabled aria-describedby="notifTestHint" onclick="testNotification()"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-send"></use></svg><span data-i18n="notif.test">{{t $.Locale "notif.test"}}</span></button>
+                </div>
+                <p id="notifTestHint" class="field-help" role="status" aria-live="polite">{{t $.Locale "notif.loading"}}</p>
+              </div>
+            </section>
+          </div>
+        </fieldset>
+
+        <div class="bottom-actions">
+          <span id="notifBottomDirty" class="dirty-hint hidden"><span data-i18n="notif.unsaved">{{t $.Locale "notif.unsaved"}}</span></span>
+          <button type="button" id="notifBottomSaveBtn" class="bt" disabled onclick="saveConfig()"><span data-i18n="notif.save">{{t $.Locale "notif.save"}}</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="tt hidden" role="status" aria-live="polite">
+      <svg id="toastIcon" class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-check-circle"></use></svg><span id="toastMsg"></span>
+    </div>
+  </main>
+</div>
+<script src="/static/js/notifications.js?v={{.Version}}"></script>
+</body>
+</html>

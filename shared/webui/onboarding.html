@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="{{.Locale}}" data-system-locale="{{.Locale}}" data-timezone="{{.Timezone}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" data-light="#f2f2f7" data-dark="#000000">
+  <title data-i18n="page.onboarding">{{t $.Locale "page.onboarding"}}</title>
+  <link rel="icon" href="/static/images/iphone-backup-b-blue.svg?v={{.Version}}" type="image/svg+xml">
+  <link rel="manifest" href="/static/manifest.webmanifest?v={{.Version}}">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v={{.Version}}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{if eq .Locale "zh-CN"}}iPhone 备份{{else}}iPhone Backup{{end}}">
+  <script src="/static/js/theme-bootstrap.js?v={{.Version}}"></script>
+  <script src="/static/js/touch-guard.js?v={{.Version}}"></script>
+  <link rel="stylesheet" href="/static/css/onboarding.css?v={{.Version}}">
+  <link rel="stylesheet" href="/static/css/theme.css?v={{.Version}}">
+  <link rel="stylesheet" href="/static/css/native-onboarding.css?v={{.Version}}">
+  <style>.toast[hidden]{display:none!important}</style>
+<script src="/static/js/common-i18n.js?v={{.Version}}"></script>
+<script src="/static/ui-messages.js?v={{.Version}}"></script>
+<script src="/static/api-messages.js?v={{.Version}}"></script>
+</head>
+<body data-csrf="{{.CSRFToken}}" data-version="{{.Version}}">
+  <main class="app">
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden><span></span><b id="toastText"></b></div>
+    <div class="wrap">
+      <header class="topbar">
+        <a class="home-button" href="/#devs" data-leave id="backConsole" data-i18n-aria="guide.back" aria-label="{{t $.Locale "guide.back"}}"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-arrow-left"></use></svg><span id="backConsoleLabel">{{t $.Locale "guide.back"}}</span></a>
+        <b class="nav-title" data-i18n="guide.heroTitle">{{t $.Locale "guide.heroTitle"}}</b>
+      </header>
+
+      <section class="hero" aria-labelledby="heroTitle">
+        <h1 id="heroTitle">{{t $.Locale "guide.heroTitle"}}</h1>
+        <div class="connection-badge" id="connectionBadge" role="status" aria-live="polite"><i></i><span>{{t $.Locale "guide.connecting"}}</span></div>
+        <div class="discovery-summary" id="discoverySummary" role="status" aria-live="polite" hidden><b id="discoveryTitle"></b><p id="discoveryDetail"></p></div>
+        <div class="error-card" id="discoveryError" role="alert" hidden></div>
+      </section>
+
+      <section class="wizard">
+        <aside class="step-rail">
+          <div class="step-list" id="stepList">
+            <button type="button" class="step-row active" data-step="0"><span class="step-index">1</span><b data-step-title="0">{{t $.Locale "guide.stepTitles.0"}}</b></button>
+            <button type="button" class="step-row" data-step="1"><span class="step-index">2</span><b data-step-title="1">{{t $.Locale "guide.stepTitles.1"}}</b></button>
+            <button type="button" class="step-row" data-step="2"><span class="step-index">3</span><b data-step-title="2">{{t $.Locale "guide.stepTitles.2"}}</b></button>
+            <button type="button" class="step-row" data-step="3"><span class="step-index">4</span><b data-step-title="3">{{t $.Locale "guide.stepTitles.3"}}</b></button>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        </aside>
+
+        <div class="panels">
+          <section class="step-panel active" data-panel="0">
+            <div class="step-intro"><div><h2 id="s1Title">{{t $.Locale "guide.s1Title"}}</h2><p id="s1Lead">{{t $.Locale "guide.s1Lead"}}</p></div><figure><img src="/static/images/onboarding-step-usb.svg" alt="{{t $.Locale "guide.usbAlt"}}" data-i18n-alt="guide.usbAlt"></figure></div>
+            <div class="panel-actions"><button type="button" class="primary" id="completeWifi">{{t $.Locale "guide.stepTitles.0"}}</button></div>
+          </section>
+
+          <section class="step-panel" data-panel="1">
+            <div class="step-intro"><div><h2 id="s2Title">{{t $.Locale "guide.s2Title"}}</h2><p id="s2Lead">{{t $.Locale "guide.s2Lead"}}</p></div><figure><img src="/static/images/onboarding-step-usb.svg" alt="{{t $.Locale "guide.usbAlt"}}" data-i18n-alt="guide.usbAlt"></figure></div>
+            <div class="live-card"><div class="status-symbol" id="usbSymbol"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-usb"></use></svg></div><div><b id="usbTitle">{{t $.Locale "guide.usbWaiting"}}</b><p id="usbDetail">{{t $.Locale "guide.usbWaitingDetail"}}</p></div><span class="live-state"><i></i><span id="usbState">{{t $.Locale "guide.listening"}}</span></span></div>
+            <div class="device-choices" id="deviceChoices" hidden></div>
+            <div class="panel-actions"><button type="button" class="text-button" data-back="0" id="backStep1">{{t $.Locale "guide.backStep1"}}</button><button type="button" class="primary" id="refreshDevices">{{t $.Locale "guide.refresh"}}</button></div>
+          </section>
+
+          <section class="step-panel" data-panel="2">
+            <div class="step-intro"><div><h2 id="s3Title">{{t $.Locale "guide.s3Title"}}</h2><p id="s3Lead">{{t $.Locale "guide.s3Lead"}}</p></div><figure><img src="/static/images/onboarding-step-trust.svg" alt="{{t $.Locale "guide.trustAlt"}}" data-i18n-alt="guide.trustAlt"></figure></div>
+            <div class="live-card"><div class="status-symbol"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-check"></use></svg></div><div><b id="pairTitle">{{t $.Locale "guide.pairWaiting"}}</b><p id="pairDetail">{{t $.Locale "guide.pairWaitingDetail"}}</p></div><span class="live-state"><i></i><span id="pairState">{{t $.Locale "guide.waitAction"}}</span></span></div>
+            <div class="error-card" id="pairError" hidden></div>
+            <div class="panel-actions"><button type="button" class="text-button" data-back="1" id="backStep2">{{t $.Locale "guide.backStep2"}}</button><button type="button" class="primary" id="checkPair">{{t $.Locale "guide.checkPair"}}</button></div>
+          </section>
+
+          <section class="step-panel" data-panel="3">
+            <div class="step-intro"><div><h2 id="s4Title">{{t $.Locale "guide.s4Title"}}</h2><p id="s4Lead">{{t $.Locale "guide.doneLead"}}</p></div><figure><img src="/static/images/onboarding-step-backup.svg" alt="{{t $.Locale "guide.backupAlt"}}" data-i18n-alt="guide.backupAlt"></figure></div>
+            <div class="device-summary"><div><span class="phone-symbol"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-phone"></use></svg></span><span><b id="deviceName">{{t $.Locale "guide.deviceFallback"}}</b><small id="deviceMeta">{{t $.Locale "guide.deviceWaiting"}}</small></span></div><strong id="connectionPill">USB</strong></div>
+            <div class="live-card wifi-card" id="wifiCard" role="status" aria-live="polite"><div class="status-symbol"><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-wifi"></use></svg></div><div><b id="wifiTitle">{{t $.Locale "guide.wifiWorking"}}</b><p id="wifiDetail">{{t $.Locale "guide.wifiWorkingDetail"}}</p></div><span class="live-state"><i></i><span id="wifiState">{{t $.Locale "guide.checking"}}</span></span></div>
+            <div class="panel-actions"><button type="button" class="text-button" id="retryWifi" hidden>{{t $.Locale "guide.wifiRetry"}}</button><a class="primary" href="/#devs" data-leave id="openConsole" hidden>{{t $.Locale "guide.back"}}</a></div>
+          </section>
+        </div>
+
+        <div class="check-record" id="checkRecord" hidden>
+          <div class="check-head"><b data-i18n="guide.checkTitle">{{t $.Locale "guide.checkTitle"}}</b><span id="checkTime"></span></div>
+          <div class="check-row" id="checkService"><i></i><span data-i18n="guide.checkService">{{t $.Locale "guide.checkService"}}</span><b id="checkServiceValue"></b></div>
+          <div class="check-row" id="checkApple"><i></i><span data-i18n="guide.checkApple">{{t $.Locale "guide.checkApple"}}</span><b id="checkAppleValue"></b></div>
+          <div class="check-row" id="checkOther"><i></i><span data-i18n="guide.checkOther">{{t $.Locale "guide.checkOther"}}</span><b id="checkOtherValue"></b></div>
+        </div>
+      </section>
+
+      <nav class="manage-nav" data-i18n-aria="guide.management" aria-label="{{t $.Locale "guide.management"}}">
+        <a href="/#devs" data-leave><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-phone"></use></svg><span data-i18n="guide.navDevices">{{t $.Locale "guide.navDevices"}}</span></a>
+        <a href="/#allbk" data-leave><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-archive"></use></svg><span data-i18n="guide.navBackups">{{t $.Locale "guide.navBackups"}}</span></a>
+        <a href="/#alltasks" data-leave><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-clock"></use></svg><span data-i18n="guide.navTasks">{{t $.Locale "guide.navTasks"}}</span></a>
+        <a href="/#logs" data-leave><svg class="ui-icon" aria-hidden="true"><use href="/static/images/ui-icons.svg#icon-list"></use></svg><span data-i18n="guide.navLogs">{{t $.Locale "guide.navLogs"}}</span></a>
+      </nav>
+    </div>
+  </main>
+  <script src="/static/js/onboarding.js?v={{.Version}}" defer></script>
+</body>
+</html>

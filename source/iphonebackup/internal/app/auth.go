@@ -1,0 +1,368 @@
+package app
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"iphonebackup/internal/persistence"
+)
+
+const (
+	authCredentialsSchemaVersion = 1
+	authSessionCookieName        = "iphonebackup_session"
+	authSessionLifetime          = 12 * time.Hour
+	authRememberLifetime         = 30 * 24 * time.Hour
+	maxAuthSessions              = 128
+	basicAuthUsername            = "iPhoneBackup"
+)
+
+type authManager struct {
+	enabled      bool
+	usernameHash [32]byte
+	passwordHash [32]byte
+	sessionMu    sync.Mutex
+	sessions     map[[32]byte]time.Time
+	remembered   map[[32]byte]struct{}
+	sessionsFile string
+	// account 不为空时用网页里自建的用户名和密码登录，不再使用上面的固定用户名和密码摘要。
+	account *accountStore
+}
+
+func newBootstrapAuthManager(cfg runtimeConfig) *authManager {
+	manager := &authManager{
+		enabled:  cfg.AuthEnabled,
+		sessions: make(map[[32]byte]time.Time),
+	}
+	manager.usernameHash = sha256.Sum256([]byte(basicAuthUsername))
+	return manager
+}
+
+type authCredentialsFile struct {
+	SchemaVersion  int    `json:"schema_version"`
+	PasswordSHA256 string `json:"password_sha256"`
+}
+
+func newAuthManager(cfg runtimeConfig, paths appPaths) (*authManager, string, error) {
+	manager := newBootstrapAuthManager(cfg)
+	if !cfg.AuthEnabled {
+		return manager, "", nil
+	}
+	if cfg.AccountFile != "" {
+		manager.account = newAccountStore(cfg.AccountFile)
+		// 账户文件读不出来也照常启动：网页要能打开，用户才看得到重置办法。
+		if _, _, err := manager.account.current(); err != nil {
+			log.Printf("event=auth.account_unreadable error=%v", err)
+		}
+		return manager, "", nil
+	}
+	if err := persistence.EnsurePrivateDirectory(paths.ConfigsRoot); err != nil {
+		return nil, "", err
+	}
+	if cfg.AdminPasswordFile != "" {
+		password, err := readAdminPassword(cfg.AdminPasswordFile, false)
+		if err != nil {
+			return nil, "", err
+		}
+		manager.passwordHash = sha256.Sum256([]byte(password))
+		return manager, "", nil
+	}
+	digest, err := readAuthDigest(paths.AuthCredentialsFile)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, "", err
+	}
+	hasDigest := err == nil
+	password, err := readAdminPassword(paths.AdminPasswordFile, true)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, "", err
+	}
+	if hasDigest {
+		if err == nil && sha256.Sum256([]byte(password)) != digest {
+			return nil, "", errors.New("default administrator password file does not match the existing authentication digest; restore the original file or explicitly configure IPHONEBACKUP_ADMIN_PASSWORD_FILE")
+		}
+		manager.passwordHash = digest
+		return manager, "", nil
+	}
+	generated := ""
+	if errors.Is(err, os.ErrNotExist) {
+		raw := make([]byte, 32)
+		if _, err := rand.Read(raw); err != nil {
+			return nil, "", fmt.Errorf("generate administrator password: %w", err)
+		}
+		candidate := base64.RawURLEncoding.EncodeToString(raw)
+		created, err := persistence.CreatePrivateFile(paths.AdminPasswordFile, []byte(candidate+"\n"))
+		if err != nil {
+			return nil, "", fmt.Errorf("save administrator password: %w", err)
+		}
+		if created {
+			generated = candidate
+		}
+		// 始终读取已发布的赢家；不会读取另一个实例尚未写完的临时文件。
+		password, err = readAdminPassword(paths.AdminPasswordFile, true)
+		if err != nil {
+			return nil, "", err
+		}
+	}
+	manager.passwordHash = sha256.Sum256([]byte(password))
+	stored := authCredentialsFile{SchemaVersion: authCredentialsSchemaVersion, PasswordSHA256: hex.EncodeToString(manager.passwordHash[:])}
+	encoded, err := json.MarshalIndent(stored, "", "  ")
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err := persistence.CreatePrivateFile(paths.AuthCredentialsFile, encoded); err != nil {
+		return nil, "", fmt.Errorf("save authentication credentials: %w", err)
+	}
+	digest, err = readAuthDigest(paths.AuthCredentialsFile)
+	if err != nil {
+		return nil, "", err
+	}
+	if digest != manager.passwordHash {
+		return nil, "", errors.New("default administrator password file does not match the existing authentication digest")
+	}
+	return manager, generated, nil
+}
+
+func readAdminPassword(path string, private bool) (string, error) {
+	data, err := persistence.ReadSecretFile(path, 64<<10, private)
+	if err != nil {
+		return "", fmt.Errorf("read administrator password file: %w", err)
+	}
+	password := strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
+	if len(password) < 24 {
+		return "", errors.New("administrator password file must provide a high-entropy password of at least 24 characters")
+	}
+	return password, nil
+}
+
+func readAuthDigest(path string) ([32]byte, error) {
+	var result [32]byte
+	data, err := persistence.ReadSecretFile(path, 4<<10, true)
+	if err != nil {
+		return result, fmt.Errorf("read authentication credentials: %w", err)
+	}
+	var stored authCredentialsFile
+	if err := decodeStrictJSON(data, &stored); err != nil {
+		return result, fmt.Errorf("parse authentication credentials: %w", err)
+	}
+	if stored.SchemaVersion != authCredentialsSchemaVersion {
+		return result, fmt.Errorf("unsupported authentication credentials schema_version: %d", stored.SchemaVersion)
+	}
+	digest, err := hex.DecodeString(stored.PasswordSHA256)
+	if err != nil || len(digest) != sha256.Size {
+		return result, errors.New("invalid authentication credentials digest")
+	}
+	copy(result[:], digest)
+	return result, nil
+}
+
+// Enabled 在网页自建账户的模式下，创建了用户名和密码才需要登录；账户文件读不出来时照样要登录。
+func (a *authManager) Enabled() bool {
+	if a == nil || !a.enabled {
+		return false
+	}
+	if a.account == nil {
+		return true
+	}
+	record, err := a.accountState()
+	return record != nil || err != nil
+}
+
+func (a *authManager) Authenticate(username, password string) bool {
+	if !a.Enabled() {
+		return true
+	}
+	if a.accountMode() {
+		record, err := a.accountState()
+		return err == nil && record != nil && len(password) <= accountPasswordMaxBytes && a.account.verify(record, username, password)
+	}
+	usernameHash := sha256.Sum256([]byte(username))
+	usernameOK := subtle.ConstantTimeCompare(usernameHash[:], a.usernameHash[:])
+	passwordHash := sha256.Sum256([]byte(password))
+	passwordOK := subtle.ConstantTimeCompare(passwordHash[:], a.passwordHash[:])
+	return usernameOK&passwordOK == 1
+}
+
+func (a *authManager) AuthenticatePassword(password string) bool {
+	if !a.Enabled() {
+		return true
+	}
+	if a.accountMode() {
+		return false
+	}
+	passwordHash := sha256.Sum256([]byte(password))
+	return subtle.ConstantTimeCompare(passwordHash[:], a.passwordHash[:]) == 1
+}
+
+func (a *authManager) createSession(now time.Time) (string, error) {
+	return a.issueSession(now, false)
+}
+
+// issueSession 的 remember 为真时会话保留 30 天，并写入会话文件，应用重启后仍然有效。
+func (a *authManager) issueSession(now time.Time, remember bool) (string, error) {
+	if !a.Enabled() {
+		return "", errors.New("authentication is disabled")
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("generate login session: %w", err)
+	}
+	key := sha256.Sum256(raw)
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	if a.sessions == nil {
+		a.sessions = make(map[[32]byte]time.Time)
+	}
+	for existing, expires := range a.sessions {
+		if !now.Before(expires) {
+			delete(a.sessions, existing)
+			delete(a.remembered, existing)
+		}
+	}
+	if len(a.sessions) >= maxAuthSessions {
+		var oldestKey [32]byte
+		var oldestExpiry time.Time
+		for existing, expires := range a.sessions {
+			if oldestExpiry.IsZero() || expires.Before(oldestExpiry) {
+				oldestKey, oldestExpiry = existing, expires
+			}
+		}
+		delete(a.sessions, oldestKey)
+		delete(a.remembered, oldestKey)
+	}
+	if !remember {
+		a.sessions[key] = now.Add(authSessionLifetime)
+		return base64.RawURLEncoding.EncodeToString(raw), nil
+	}
+	a.sessions[key] = now.Add(authRememberLifetime)
+	if a.remembered == nil {
+		a.remembered = make(map[[32]byte]struct{})
+	}
+	a.remembered[key] = struct{}{}
+	if err := a.saveRememberedSessionsLocked(now); err != nil {
+		// 写不进文件时会话照常可用，只是应用重启后要重新登录。
+		log.Printf("event=auth.remembered_sessions_save_failed error=%v", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func sessionKey(token string) ([32]byte, bool) {
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(raw) != 32 {
+		return [32]byte{}, false
+	}
+	return sha256.Sum256(raw), true
+}
+
+func (a *authManager) validateSession(token string, now time.Time) bool {
+	if !a.Enabled() {
+		return true
+	}
+	key, ok := sessionKey(token)
+	if !ok {
+		return false
+	}
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	expires, exists := a.sessions[key]
+	if !exists {
+		return false
+	}
+	if !now.Before(expires) {
+		delete(a.sessions, key)
+		delete(a.remembered, key)
+		return false
+	}
+	return true
+}
+
+func (a *authManager) revokeSession(token string) {
+	key, ok := sessionKey(token)
+	if !ok || a == nil {
+		return
+	}
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	delete(a.sessions, key)
+	if _, ok := a.remembered[key]; !ok {
+		return
+	}
+	delete(a.remembered, key)
+	if err := a.saveRememberedSessionsLocked(time.Now()); err != nil {
+		log.Printf("event=auth.remembered_sessions_save_failed error=%v", err)
+	}
+}
+
+type csrfManager struct {
+	token string
+}
+
+type csrfSecretFile struct {
+	SchemaVersion int    `json:"schema_version"`
+	Secret        string `json:"secret"`
+}
+
+func newCSRFManager(path string) (*csrfManager, error) {
+	data, err := persistence.ReadSecretFile(path, 4<<10, true)
+	if errors.Is(err, os.ErrNotExist) {
+		secret := make([]byte, 32)
+		if _, err := rand.Read(secret); err != nil {
+			return nil, err
+		}
+		stored := csrfSecretFile{SchemaVersion: 1, Secret: base64.RawURLEncoding.EncodeToString(secret)}
+		encoded, marshalErr := json.MarshalIndent(stored, "", "  ")
+		if marshalErr != nil {
+			return nil, marshalErr
+		}
+		if _, err := persistence.CreatePrivateFile(path, encoded); err != nil {
+			return nil, err
+		}
+		data, err = persistence.ReadSecretFile(path, 4<<10, true)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var stored csrfSecretFile
+	if err := decodeStrictJSON(data, &stored); err != nil {
+		return nil, fmt.Errorf("parse CSRF secret: %w", err)
+	}
+	if stored.SchemaVersion != 1 {
+		return nil, fmt.Errorf("unsupported CSRF schema_version: %d", stored.SchemaVersion)
+	}
+	secret, err := base64.RawURLEncoding.DecodeString(stored.Secret)
+	if err != nil || len(secret) != 32 {
+		return nil, errors.New("invalid CSRF secret")
+	}
+	return csrfManagerFromSecret(secret), nil
+}
+
+func newEphemeralCSRFManager() *csrfManager {
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		panic(fmt.Sprintf("event=auth.csrf_secret_failed Generate CSRF secret: %v", err))
+	}
+	return csrfManagerFromSecret(secret)
+}
+
+func csrfManagerFromSecret(secret []byte) *csrfManager {
+	mac := hmac.New(sha256.New, secret)
+	_, _ = mac.Write([]byte("iPhoneBackup-browser-csrf-v1"))
+	return &csrfManager{token: base64.RawURLEncoding.EncodeToString(mac.Sum(nil))}
+}
+
+func (c *csrfManager) Token() string {
+	if c == nil {
+		return ""
+	}
+	return c.token
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="{{.Locale}}" data-system-locale="{{.Locale}}" data-timezone="{{.Timezone}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f5f7" data-light="#f5f5f7" data-dark="#18191b">
+  <title data-i18n="nativeLogin.brand">{{if eq .Locale "zh-CN"}}iPhone 备份{{else}}iPhone Backup{{end}}</title>
+  <link rel="icon" href="/static/images/iphone-backup-b-blue.svg?v={{.Version}}" type="image/svg+xml">
+  <link rel="manifest" href="/static/manifest.webmanifest?v={{.Version}}">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v={{.Version}}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{if eq .Locale "zh-CN"}}iPhone 备份{{else}}iPhone Backup{{end}}">
+  <script src="/static/js/theme-bootstrap.js?v={{.Version}}"></script>
+  <script src="/static/js/touch-guard.js?v={{.Version}}"></script>
+  <link rel="stylesheet" href="/static/css/theme.css?v={{.Version}}">
+  <link rel="stylesheet" href="/static/css/login.css?v={{.Version}}">
+  <script defer src="/static/js/common-i18n.js?v={{.Version}}"></script>
+  <script defer src="/static/ui-messages.js?v={{.Version}}"></script>
+  <script defer src="/static/api-messages.js?v={{.Version}}"></script>
+  <script defer src="/static/js/login.js?v={{.Version}}"></script>
+</head>
+<body>
+  <main class="login-page">
+    <section class="login-card" aria-labelledby="login-title">
+      <header class="login-header">
+        <img class="login-icon" src="/static/images/iphone-backup-b-blue.svg?v={{.Version}}" width="64" height="64" alt="">
+        <h1 id="login-title" data-i18n="nativeLogin.brand">{{if eq .Locale "zh-CN"}}iPhone 备份{{else}}iPhone Backup{{end}}</h1>
+        {{$subtitle := "login.subtitle"}}{{$passwordHint := "login.passwordPlaceholder"}}{{$usernameHint := "login.usernamePlaceholder"}}{{$submit := "login.submit"}}
+        {{if .Account}}{{$subtitle = "login.accountSubtitle"}}{{$passwordHint = "login.accountPasswordPlaceholder"}}{{end}}
+        <p id="login-description" data-i18n="{{$subtitle}}">{{t $.Locale $subtitle}}</p>
+      </header>
+      <form method="post" action="/login" id="loginForm" aria-describedby="login-description{{if .Insecure}} login-warning{{end}}">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="next" value="{{.Next}}">
+        {{if .Account}}
+        <div class="login-field">
+          <label class="login-label" for="username" data-i18n="login.username">{{t $.Locale "login.username"}}</label>
+          <input id="username" name="username" type="text" maxlength="32" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required value="{{.Username}}" data-i18n-ph="{{$usernameHint}}" placeholder="{{t $.Locale $usernameHint}}"{{if .Invalid}} aria-invalid="true"{{end}}>
+        </div>
+        {{end}}
+        <div class="login-field">
+          <label class="login-label" for="password" data-i18n="login.password">{{t $.Locale "login.password"}}</label>
+          <div class="login-secret">
+            <input id="password" name="password" type="password" maxlength="{{if .Account}}128{{else}}4096{{end}}" autocomplete="current-password" autocapitalize="none" spellcheck="false" enterkeyhint="go" required data-i18n-ph="{{$passwordHint}}" placeholder="{{t $.Locale $passwordHint}}"{{if .Invalid}} aria-invalid="true" autofocus{{end}}{{if .Error}} aria-describedby="login-error"{{end}}>
+            <button id="togglePassword" class="login-eye" type="button" aria-controls="password" aria-pressed="false" aria-label="{{t $.Locale "login.showPassword"}}" hidden>
+              <svg class="login-eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="login-eye-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.1 12 5c6.5 0 10 7 10 7a20 20 0 0 1-3.1 3.8M6.3 6.3A20 20 0 0 0 2 12s3.5 7 10 7a12 12 0 0 0 5.7-1.7M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+          {{if .Error}}
+          <p class="login-error" id="login-error" role="alert" data-error-code="{{.ErrorCode}}">{{.Error}}</p>
+          {{end}}
+        </div>
+        <label class="login-remember"><input type="checkbox" name="remember" value="1" checked><span data-i18n="login.remember">{{t $.Locale "login.remember"}}</span></label>
+        <button id="submitButton" class="login-submit" type="submit" data-i18n="{{$submit}}">{{t $.Locale $submit}}</button>
+      </form>
+      {{if .Account}}
+      <details class="login-forgot">
+        <summary data-i18n="login.forgot">{{t $.Locale "login.forgot"}}</summary>
+        <div class="login-forgot-body">
+          <p data-i18n="login.forgotIntro">{{t $.Locale "login.forgotIntro"}}</p>
+          <ol>
+            <li data-i18n="login.forgotStep1">{{t $.Locale "login.forgotStep1"}}</li>
+            <li data-i18n="login.forgotStep2">{{t $.Locale "login.forgotStep2"}}</li>
+            <li><span data-i18n="login.forgotStep3">{{t $.Locale "login.forgotStep3"}}</span><code class="login-command">{{.ResetCommand}}</code></li>
+            <li data-i18n="login.forgotStep4">{{t $.Locale "login.forgotStep4"}}</li>
+          </ol>
+        </div>
+      </details>
+      {{end}}
+      {{if .Insecure}}
+      <p class="login-note" id="login-warning" role="note" data-i18n="login.insecure">{{t $.Locale "login.insecure"}}</p>
+      {{end}}
+      <footer class="login-footer">V{{.Version}}</footer>
+    </section>
+  </main>
+</body>
+</html>
