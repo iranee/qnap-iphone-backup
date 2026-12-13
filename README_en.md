@@ -33,6 +33,35 @@ A QPKG that backs up iPhones and iPads to a QNAP NAS. After installation, open t
 * One USB cable for the first pairing. Wireless backup requires the phone and the NAS to be on the same local network.
 * Enough free space in the shared folder. As a rough guide, use the amount of storage the phone has used. Keeping older versions takes more.
 
+## 📱 Mobile Preview (iPhone)
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/iPhone1.png" width="260"></td>
+    <td align="center"><img src="screenshots/iPhone2.png" width="260"></td>
+    <td align="center"><img src="screenshots/iPhone3.png" width="260"></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/iPhone4.jpg" width="260"></td>
+    <td align="center"><img src="screenshots/iPhone5.jpg" width="260"></td>
+    <td></td>
+  </tr>
+</table>
+
+## 💻 Desktop Preview (PC)
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/PC1.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC2.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC3.png" width="320"></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/PC4.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC5.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC6.png" width="320"></td>
+  </tr>
+</table>
 ## Installation
 
 1. Download the latest `.qpkg` file from [Releases](https://github.com/iranee/qnap-iphone-backup/releases).
