@@ -1,0 +1,330 @@
+--- a/tools/idevicebackup2.c
++++ b/tools/idevicebackup2.c
+@@ -493,4 +493,149 @@
+ 
++/* Independent, opt-in, payload-free operation timeline. Main thread only.
++ * Never call activity/transfer here: these records are not watchdog heartbeats.
++ * end means the named API operation succeeded, not a secure channel or backup.
++ * File commands are observed dispatches: begin only, consecutive kinds deduped. */
++enum iosbk_step_code {
++	IOSBK_STEP_LOCKDOWN_HANDSHAKE,
++	IOSBK_STEP_NOTIFICATION_SERVICE,
++	IOSBK_STEP_NOTIFICATION_CONNECTION,
++	IOSBK_STEP_AFC_SERVICE,
++	IOSBK_STEP_AFC_CONNECTION,
++	IOSBK_STEP_BACKUP_SERVICE,
++	IOSBK_STEP_BACKUP_HANDSHAKE,
++	IOSBK_STEP_VERSION_EXCHANGE,
++	IOSBK_STEP_SYNC_WILL_START,
++	IOSBK_STEP_SYNC_LOCK_REQUEST,
++	IOSBK_STEP_SYNC_DID_START,
++	IOSBK_STEP_SYNC_DID_FINISH,
++	IOSBK_STEP_SYNC_LOCK,
++	IOSBK_STEP_SYNC_UNLOCK,
++	IOSBK_STEP_DEVICE_INFO,
++	IOSBK_STEP_APP_SERVICE,
++	IOSBK_STEP_APP_LIST,
++	IOSBK_STEP_ICON_SERVICE,
++	IOSBK_STEP_ICONS,
++	IOSBK_STEP_BACKUP_REQUEST,
++	IOSBK_STEP_BACKUP_RESULT,
++	IOSBK_STEP_SENDING_FILES,
++	IOSBK_STEP_RECEIVING_FILES,
++	IOSBK_STEP_LISTING,
++	IOSBK_STEP_CREATING_DIRECTORY,
++	IOSBK_STEP_MOVING,
++	IOSBK_STEP_REMOVING,
++	IOSBK_STEP_COPYING,
++	IOSBK_STEP_FREE_SPACE,
++	IOSBK_STEP_PURGE_SPACE,
++	IOSBK_STEP_DISCONNECT,
++	IOSBK_STEP_DEVICE_RESULT,
++	IOSBK_STEP_COUNT
++};
++static const char *const iosbk_step_names[] = {
++	"lockdown_handshake",
++	"notification_service",
++	"notification_connection",
++	"afc_service",
++	"afc_connection",
++	"backup_service",
++	"backup_handshake",
++	"version_exchange",
++	"sync_will_start",
++	"sync_lock_request",
++	"sync_did_start",
++	"sync_did_finish",
++	"sync_lock",
++	"sync_unlock",
++	"device_info",
++	"app_service",
++	"app_list",
++	"icon_service",
++	"icons",
++	"backup_request",
++	"backup_result",
++	"sending_files",
++	"receiving_files",
++	"listing",
++	"creating_directory",
++	"moving",
++	"removing",
++	"copying",
++	"free_space",
++	"purge_space",
++	"disconnect",
++	"device_result",
++};
++enum iosbk_step_state { IOSBK_STEP_BEGIN, IOSBK_STEP_END, IOSBK_STEP_FAILED };
++static int iosbk_steps_enabled;
++static int iosbk_step_last_command = -1;
++
++static void iosbk_step(enum iosbk_step_code code, enum iosbk_step_state state)
++{
++	int saved_errno = errno;
++	static const char *const states[] = {"begin", "end", "failed"};
++	if (iosbk_steps_enabled && (unsigned)code < IOSBK_STEP_COUNT &&
++	    (unsigned)state < sizeof(states)/sizeof(states[0])) {
++		fprintf(stderr, "IOSBK_STEP 1 %s %s\n", iosbk_step_names[code], states[state]);
++		fflush(stderr);
++	}
++	errno = saved_errno;
++}
++
++static void iosbk_step_result(enum iosbk_step_code code, int success)
++{
++	iosbk_step(code, success ? IOSBK_STEP_END : IOSBK_STEP_FAILED);
++}
++
++static void iosbk_steps_start(int cmd)
++{
++	int saved_errno = errno;
++	const char *env = getenv("IOSBK_BACKUP_STEPS");
++	iosbk_steps_enabled = cmd == CMD_BACKUP && env && !strcmp(env, "1");
++	iosbk_step_last_command = -1;
++	errno = saved_errno;
++}
++
++static void iosbk_step_command(const char *message)
++{
++	static const struct { const char *message; enum iosbk_step_code code; } commands[] = {
++		{"DLMessageDownloadFiles", IOSBK_STEP_SENDING_FILES},
++		{"DLMessageUploadFiles", IOSBK_STEP_RECEIVING_FILES},
++		{"DLContentsOfDirectory", IOSBK_STEP_LISTING},
++		{"DLMessageCreateDirectory", IOSBK_STEP_CREATING_DIRECTORY},
++		{"DLMessageMoveFiles", IOSBK_STEP_MOVING},
++		{"DLMessageMoveItems", IOSBK_STEP_MOVING},
++		{"DLMessageRemoveFiles", IOSBK_STEP_REMOVING},
++		{"DLMessageRemoveItems", IOSBK_STEP_REMOVING},
++		{"DLMessageCopyItem", IOSBK_STEP_COPYING},
++		{"DLMessageGetFreeDiskSpace", IOSBK_STEP_FREE_SPACE},
++		{"DLMessagePurgeDiskSpace", IOSBK_STEP_PURGE_SPACE},
++		{"DLMessageDisconnect", IOSBK_STEP_DISCONNECT},
++		{"DLMessageProcessMessage", IOSBK_STEP_DEVICE_RESULT}
++	};
++	if (!iosbk_steps_enabled || !message) return;
++	for (size_t i = 0; i < sizeof(commands)/sizeof(commands[0]); i++) {
++		if (!strcmp(message, commands[i].message)) {
++			if (iosbk_step_last_command != (int)commands[i].code) {
++				iosbk_step(commands[i].code, IOSBK_STEP_BEGIN);
++				iosbk_step_last_command = commands[i].code;
++			}
++			return;
++		}
++	}
++	/* Unknown input is never printed, and breaks a consecutive command run. */
++	iosbk_step_last_command = -1;
++}
++
++static mobilebackup2_error_t iosbk_backup_connect(idevice_t device,
++	lockdownd_service_descriptor_t service, mobilebackup2_client_t *client)
++{
++	iosbk_step(IOSBK_STEP_BACKUP_HANDSHAKE, IOSBK_STEP_BEGIN);
++	mobilebackup2_error_t result = mobilebackup2_client_new(device, service, client);
++	iosbk_step_result(IOSBK_STEP_BACKUP_HANDSHAKE,
++		result == MOBILEBACKUP2_E_SUCCESS && client && *client);
++	return result;
++}
++
+ static plist_t mobilebackup_factory_info_plist_new(const char* udid, idevice_t device, afc_client_t afc)
+ {
++	iosbk_step(IOSBK_STEP_DEVICE_INFO, IOSBK_STEP_BEGIN);
+ 	/* gather data from lockdown */
+@@ -504,2 +649,3 @@
+ 	if (lockdownd_client_new_with_handshake(device, &lockdown, TOOL_NAME) != LOCKDOWN_E_SUCCESS) {
++		iosbk_step_result(IOSBK_STEP_DEVICE_INFO, 0);
+ 		return NULL;
+@@ -510,9 +656,10 @@
+ 	/* get basic device information in one go */
+-	lockdownd_get_value(lockdown, NULL, NULL, &root_node);
++	int info_ok = lockdownd_get_value(lockdown, NULL, NULL, &root_node) == LOCKDOWN_E_SUCCESS && root_node;
+ 
+ 	/* get iTunes settings */
+-	lockdownd_get_value(lockdown, "com.apple.iTunes", NULL, &itunes_settings);
++	if (lockdownd_get_value(lockdown, "com.apple.iTunes", NULL, &itunes_settings) != LOCKDOWN_E_SUCCESS) info_ok = 0;
+ 
+ 	/* get minimum iTunes version */
+-	lockdownd_get_value(lockdown, "com.apple.mobile.iTunes", "MinITunesVersion", &min_itunes_version);
++	if (lockdownd_get_value(lockdown, "com.apple.mobile.iTunes", "MinITunesVersion", &min_itunes_version) != LOCKDOWN_E_SUCCESS) info_ok = 0;
++	iosbk_step_result(IOSBK_STEP_DEVICE_INFO, info_ok);
+ 
+@@ -524,3 +671,6 @@
+ 	instproxy_client_t ip = NULL;
+-	if (instproxy_client_start_service(device, &ip, TOOL_NAME) == INSTPROXY_E_SUCCESS) {
++	iosbk_step(IOSBK_STEP_APP_SERVICE, IOSBK_STEP_BEGIN);
++	instproxy_error_t ip_result = instproxy_client_start_service(device, &ip, TOOL_NAME);
++	iosbk_step_result(IOSBK_STEP_APP_SERVICE, ip_result == INSTPROXY_E_SUCCESS && ip);
++	if (ip_result == INSTPROXY_E_SUCCESS) {
+ 		plist_t client_opts = instproxy_client_options_new();
+@@ -530,6 +680,11 @@
+ 		plist_t apps = NULL;
+-		instproxy_browse(ip, client_opts, &apps);
++		iosbk_step(IOSBK_STEP_APP_LIST, IOSBK_STEP_BEGIN);
++		ip_result = instproxy_browse(ip, client_opts, &apps);
++		iosbk_step_result(IOSBK_STEP_APP_LIST, ip_result == INSTPROXY_E_SUCCESS && apps && plist_get_node_type(apps) == PLIST_ARRAY);
+ 
+ 		sbservices_client_t sbs = NULL;
+-		if (sbservices_client_start_service(device, &sbs, TOOL_NAME) != SBSERVICES_E_SUCCESS) {
++		iosbk_step(IOSBK_STEP_ICON_SERVICE, IOSBK_STEP_BEGIN);
++		sbservices_error_t sb_result = sbservices_client_start_service(device, &sbs, TOOL_NAME);
++		iosbk_step_result(IOSBK_STEP_ICON_SERVICE, sb_result == SBSERVICES_E_SUCCESS && sbs);
++		if (sb_result != SBSERVICES_E_SUCCESS) {
+ 			printf("Couldn't establish sbservices connection. Continuing anyway.\n");
+@@ -537,2 +692,3 @@
+ 
++		int icons_started = 0, icons_ok = 1;
+ 		if (apps && (plist_get_node_type(apps) == PLIST_ARRAY)) {
+@@ -556,3 +712,8 @@
+ 							uint64_t pngsize = 0;
+-							sbservices_get_icon_pngdata(sbs, bundle_id_str, &pngdata, &pngsize);
++							if (!icons_started) {
++								iosbk_step(IOSBK_STEP_ICONS, IOSBK_STEP_BEGIN);
++								icons_started = 1;
++							}
++							sb_result = sbservices_get_icon_pngdata(sbs, bundle_id_str, &pngdata, &pngsize);
++							if (sb_result != SBSERVICES_E_SUCCESS || !pngdata || !pngsize) icons_ok = 0;
+ 							if (pngdata) {
+@@ -569,2 +730,3 @@
+ 		}
++		if (icons_started) iosbk_step_result(IOSBK_STEP_ICONS, icons_ok);
+ 		plist_free(apps);
+@@ -788,3 +950,10 @@
+ 	lockdownd_service_descriptor_t service = NULL;
+-	np_client_t np;
++	np_client_t np = NULL;
++	enum iosbk_step_code step = IOSBK_STEP_COUNT;
++	if (!strcmp(notification, NP_SYNC_WILL_START)) step = IOSBK_STEP_SYNC_WILL_START;
++	else if (!strcmp(notification, NP_SYNC_LOCK_REQUEST)) step = IOSBK_STEP_SYNC_LOCK_REQUEST;
++	else if (!strcmp(notification, NP_SYNC_DID_START)) step = IOSBK_STEP_SYNC_DID_START;
++	else if (!strcmp(notification, NP_SYNC_DID_FINISH)) step = IOSBK_STEP_SYNC_DID_FINISH;
++	iosbk_step(step, IOSBK_STEP_BEGIN);
++	int posted = 0;
+ 
+@@ -793,2 +962,3 @@
+ 	if (lockdownd_client_new_with_handshake(device, &lockdown, TOOL_NAME) != LOCKDOWN_E_SUCCESS) {
++		iosbk_step_result(step, 0);
+ 		return;
+@@ -798,5 +968,5 @@
+ 	if (ldret == LOCKDOWN_E_SUCCESS) {
+-		np_client_new(device, service, &np);
++		np_error_t np_result = np_client_new(device, service, &np);
+ 		if (np) {
+-			np_post_notification(np, notification);
++			if (np_result == NP_E_SUCCESS) posted = np_post_notification(np, notification) == NP_E_SUCCESS;
+ 			np_client_free(np);
+@@ -812,2 +982,3 @@
+ 	lockdownd_client_free(lockdown);
++	iosbk_step_result(step, posted);
+ }
+@@ -2123,2 +2294,4 @@
+ 
++	iosbk_steps_start(cmd);
++
+ 	/* verify options */
+@@ -2239,2 +2412,3 @@
+ 
++	iosbk_step(IOSBK_STEP_LOCKDOWN_HANDSHAKE, IOSBK_STEP_BEGIN);
+ 	if (cmd != CMD_CLOUD && is_encrypted) {
+@@ -2273,2 +2447,3 @@
+ 
++	iosbk_step_result(IOSBK_STEP_LOCKDOWN_HANDSHAKE, ldret == LOCKDOWN_E_SUCCESS && lockdown);
+ 	uint8_t willEncrypt = 0;
+@@ -2288,5 +2463,9 @@
+ 	/* start notification_proxy */
++	iosbk_step(IOSBK_STEP_NOTIFICATION_SERVICE, IOSBK_STEP_BEGIN);
+ 	ldret = lockdownd_start_service(lockdown, NP_SERVICE_NAME, &service);
++	iosbk_step_result(IOSBK_STEP_NOTIFICATION_SERVICE, ldret == LOCKDOWN_E_SUCCESS && service && service->port);
+ 	if ((ldret == LOCKDOWN_E_SUCCESS) && service && service->port) {
+-		np_client_new(device, service, &np);
++		iosbk_step(IOSBK_STEP_NOTIFICATION_CONNECTION, IOSBK_STEP_BEGIN);
++		np_error_t np_result = np_client_new(device, service, &np);
++		iosbk_step_result(IOSBK_STEP_NOTIFICATION_CONNECTION, np_result == NP_E_SUCCESS && np);
+ 		np_set_notify_callback(np, notify_cb, NULL);
+@@ -2314,5 +2493,9 @@
+ 		/* start AFC, we need this for the lock file */
++		iosbk_step(IOSBK_STEP_AFC_SERVICE, IOSBK_STEP_BEGIN);
+ 		ldret = lockdownd_start_service(lockdown, AFC_SERVICE_NAME, &service);
++		iosbk_step_result(IOSBK_STEP_AFC_SERVICE, ldret == LOCKDOWN_E_SUCCESS && service && service->port);
+ 		if ((ldret == LOCKDOWN_E_SUCCESS) && service->port) {
+-			afc_client_new(device, service, &afc);
++			iosbk_step(IOSBK_STEP_AFC_CONNECTION, IOSBK_STEP_BEGIN);
++			afc_error_t afc_result = afc_client_new(device, service, &afc);
++			iosbk_step_result(IOSBK_STEP_AFC_CONNECTION, afc_result == AFC_E_SUCCESS && afc);
+ 		} else {
+@@ -2330,3 +2513,5 @@
+ 	/* start mobilebackup service and retrieve port */
++	iosbk_step(IOSBK_STEP_BACKUP_SERVICE, IOSBK_STEP_BEGIN);
+ 	ldret = lockdownd_start_service_with_escrow_bag(lockdown, MOBILEBACKUP2_SERVICE_NAME, &service);
++	iosbk_step_result(IOSBK_STEP_BACKUP_SERVICE, ldret == LOCKDOWN_E_SUCCESS && service && service->port);
+ 	lockdownd_client_free(lockdown);
+@@ -2335,3 +2520,3 @@
+ 		PRINT_VERBOSE(1, "Started \"%s\" service on port %d.\n", MOBILEBACKUP2_SERVICE_NAME, service->port);
+-		mobilebackup2_client_new(device, service, &mobilebackup2);
++		iosbk_backup_connect(device, service, &mobilebackup2);
+ 
+@@ -2345,3 +2530,5 @@
+ 		double remote_version = 0.0;
++		iosbk_step(IOSBK_STEP_VERSION_EXCHANGE, IOSBK_STEP_BEGIN);
+ 		err = mobilebackup2_version_exchange(mobilebackup2, local_versions, 2, &remote_version);
++		iosbk_step_result(IOSBK_STEP_VERSION_EXCHANGE, err == MOBILEBACKUP2_E_SUCCESS);
+ 		if (err != MOBILEBACKUP2_E_SUCCESS) {
+@@ -2390,2 +2577,4 @@
+ 			do_post_notification(device, NP_SYNC_LOCK_REQUEST);
++			iosbk_step(IOSBK_STEP_SYNC_LOCK, IOSBK_STEP_BEGIN);
++			int lock_acquired = 0;
+ 			for (i = 0; i < LOCK_ATTEMPTS; i++) {
+@@ -2393,2 +2582,4 @@
+ 				if (aerr == AFC_E_SUCCESS) {
++					lock_acquired = 1;
++					iosbk_step_result(IOSBK_STEP_SYNC_LOCK, 1);
+ 					do_post_notification(device, NP_SYNC_DID_START);
+@@ -2406,2 +2597,3 @@
+ 			}
++			if (!lock_acquired) iosbk_step_result(IOSBK_STEP_SYNC_LOCK, 0);
+ 			if (i == LOCK_ATTEMPTS) {
+@@ -2480,3 +2672,5 @@
+ 			PRINT_VERBOSE(1, "Requesting backup from device...\n");
++			iosbk_step(IOSBK_STEP_BACKUP_REQUEST, IOSBK_STEP_BEGIN);
+ 			err = mobilebackup2_send_request(mobilebackup2, "Backup", udid, source_udid, opts);
++			iosbk_step_result(IOSBK_STEP_BACKUP_REQUEST, err == MOBILEBACKUP2_E_SUCCESS);
+ 			if (opts)
+@@ -2728,2 +2922,3 @@
+ 				mberr = iosbk_receive_message(mobilebackup2, &message, &dlmsg);
++				if (mberr == MOBILEBACKUP2_E_SUCCESS) iosbk_step_command(dlmsg);
+ 				if (mberr == MOBILEBACKUP2_E_RECEIVE_TIMEOUT) {
+@@ -3020,5 +3215,8 @@
+ 					PRINT_VERBOSE(1, "Received %d files from device.\n", file_count);
++					iosbk_step(IOSBK_STEP_BACKUP_RESULT, IOSBK_STEP_BEGIN);
+ 					if (operation_ok && mb2_status_check_snapshot_state(backup_directory, udid, "finished")) {
++						iosbk_step_result(IOSBK_STEP_BACKUP_RESULT, 1);
+ 						PRINT_VERBOSE(1, "Backup Successful.\n");
+ 					} else {
++						iosbk_step_result(IOSBK_STEP_BACKUP_RESULT, 0);
+ 						if (quit_flag) {
+@@ -3089,3 +3287,5 @@
+ 		if (lockfile) {
+-			afc_file_lock(afc, lockfile, AFC_LOCK_UN);
++			iosbk_step(IOSBK_STEP_SYNC_UNLOCK, IOSBK_STEP_BEGIN);
++			afc_error_t unlock_result = afc_file_lock(afc, lockfile, AFC_LOCK_UN);
++			iosbk_step_result(IOSBK_STEP_SYNC_UNLOCK, unlock_result == AFC_E_SUCCESS);
+ 			afc_file_close(afc, lockfile);

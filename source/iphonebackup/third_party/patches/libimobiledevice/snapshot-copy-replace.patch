@@ -1,0 +1,36 @@
+--- a/tools/idevicebackup2.c
++++ b/tools/idevicebackup2.c
+@@ -1856,7 +1856,24 @@
+ 	}
+ 
+ 	/* open destination file */
+-	if ((to = fopen(dst, "wb")) == NULL) {
++#ifdef __linux__
++	/* The destination may share its inode with a saved snapshot: replace the
++	 * name and never truncate the existing file. */
++	if (!iosbk_preserve_enabled) {
++		struct stat replaced;
++		int keep_mode = lstat(dst, &replaced) == 0 && S_ISREG(replaced.st_mode);
++		if (unlink(dst) != 0 && errno != ENOENT) {
++			printf("Cannot replace destination file '%s'.\n", dst);
++			fclose(from);
++			return;
++		}
++		to = fopen(dst, "wbx");
++		if (to != NULL && keep_mode)
++			fchmod(fileno(to), replaced.st_mode & 07777);
++	} else
++#endif
++	to = fopen(dst, "wb");
++	if (to == NULL) {
+ 		printf("Cannot open destination file '%s'.\n", dst);
+ 		fclose(from);
+ 		return;
+@@ -2155,6 +2172,7 @@
+ 			printf("%s %s\n", TOOL_NAME, PACKAGE_VERSION);
+ #ifdef __linux__
+ 			puts("IOSBACKUP_RESTORE_PRESERVE_V1");
++			puts("IOSBACKUP_COPY_REPLACE_V1");
+ #endif
+ 			return 0;
+ 		case OPT_SYSTEM:

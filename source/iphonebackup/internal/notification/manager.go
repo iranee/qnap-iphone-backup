@@ -1,0 +1,584 @@
+package notification
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/netip"
+	"reflect"
+	"regexp"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"iphonebackup/internal/i18n"
+)
+
+const (
+	defaultWorkerCount = 4
+	defaultQueueSize   = 100
+	maxWorkerCount     = 16
+	maxQueueSize       = 1000
+)
+
+// Options 提供不依赖应用层的时钟、日志与队列配置。
+type Options struct {
+	Now         func() time.Time
+	Logf        func(format string, args ...any)
+	WorkerCount int
+	QueueSize   int
+}
+
+// Manager 以有界队列异步扇出通知。
+type Manager struct {
+	notifiers             []Notifier
+	enabled               bool
+	language              string
+	notificationRules     map[string][]string
+	notificationTemplates map[string]string
+	mu                    sync.RWMutex
+	queue                 chan job
+	enqueueMu             sync.RWMutex // Serializes queue closure with accepted sends.
+	ctx                   context.Context
+	cancel                context.CancelFunc
+	workers               sync.WaitGroup
+	dropped               atomic.Uint64
+	closed                atomic.Bool
+	closeOnce             sync.Once
+	now                   func() time.Time
+	logf                  func(format string, args ...any)
+}
+
+type job struct {
+	notifier Notifier
+	message  Message
+	result   chan<- Delivery
+}
+
+// NewManager 创建一个通知管理器。
+func NewManager(options Options) *Manager {
+	workerCount := options.WorkerCount
+	if workerCount == 0 {
+		workerCount = defaultWorkerCount
+	}
+	if workerCount < 1 {
+		workerCount = 1
+	}
+	if workerCount > maxWorkerCount {
+		workerCount = maxWorkerCount
+	}
+	queueSize := options.QueueSize
+	if queueSize == 0 {
+		queueSize = defaultQueueSize
+	}
+	if queueSize < 1 {
+		queueSize = 1
+	}
+	if queueSize > maxQueueSize {
+		queueSize = maxQueueSize
+	}
+	now := options.Now
+	if now == nil {
+		now = time.Now
+	}
+	logf := options.Logf
+	if logf == nil {
+		logf = log.Printf
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	manager := &Manager{
+		notifiers:             make([]Notifier, 0),
+		enabled:               true,
+		language:              "zh-CN",
+		notificationRules:     make(map[string][]string),
+		notificationTemplates: MergeTemplates(nil),
+		queue:                 make(chan job, queueSize),
+		ctx:                   ctx,
+		cancel:                cancel,
+		now:                   now,
+		logf:                  logf,
+	}
+	for i := 0; i < workerCount; i++ {
+		manager.workers.Add(1)
+		go manager.worker()
+	}
+	return manager
+}
+
+func (manager *Manager) worker() {
+	defer manager.workers.Done()
+	for work := range manager.queue {
+		delivery := Delivery{Notifier: work.notifier.GetName()}
+		if err := work.notifier.Send(&work.message); err != nil {
+			delivery.Error = err.Error()
+			manager.logf("event=notification.delivery_failed notifier=%s error=%v", work.notifier.GetName(), err)
+		} else {
+			manager.logf("event=notification.delivery_succeeded notifier=%s type=%s", work.notifier.GetName(), work.message.Type)
+		}
+		if work.result != nil {
+			work.result <- delivery
+		}
+	}
+}
+
+// AddNotifier 添加并验证通知器。
+func (manager *Manager) AddNotifier(notifier Notifier) error {
+	if isNilNotifier(notifier) {
+		return fmt.Errorf("notifier must not be nil")
+	}
+	if err := notifier.Validate(); err != nil {
+		return fmt.Errorf("notifier %s validation failed: %w", notifier.GetName(), err)
+	}
+	manager.mu.Lock()
+	manager.notifiers = append(manager.notifiers, notifier)
+	manager.mu.Unlock()
+	manager.logf("event=notification.notifier_added notifier=%s", notifier.GetName())
+	return nil
+}
+
+func isNilNotifier(notifier Notifier) bool {
+	if notifier == nil {
+		return true
+	}
+	value := reflect.ValueOf(notifier)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
+// SetLanguage changes future delivery snapshots without rebuilding channels or
+// altering messages already queued. It shares the snapshot lock with Send.
+func (manager *Manager) SetLanguage(language string) error {
+	language, err := NormalizeLanguage(language)
+	if err != nil {
+		return err
+	}
+	manager.mu.Lock()
+	manager.language = language
+	manager.mu.Unlock()
+	return nil
+}
+
+// SetRules 设置通知规则并隔离调用者后续修改。
+func (manager *Manager) SetRules(rules map[string][]string) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	manager.notificationRules = CloneRules(rules)
+}
+
+func (manager *Manager) SetNotificationRules(rules map[string][]string) { manager.SetRules(rules) }
+
+// Rules 返回通知规则副本。
+func (manager *Manager) Rules() map[string][]string {
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+	return CloneRules(manager.notificationRules)
+}
+
+func (manager *Manager) GetNotificationRules() map[string][]string { return manager.Rules() }
+
+// SetTemplates 校验并设置通知模板。
+func (manager *Manager) SetTemplates(templates map[string]string) error {
+	if err := ValidateTemplates(templates); err != nil {
+		return err
+	}
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	manager.notificationTemplates = MergeTemplates(templates)
+	return nil
+}
+
+func (manager *Manager) SetNotificationTemplates(templates map[string]string) error {
+	return manager.SetTemplates(templates)
+}
+
+// Templates 返回通知模板副本。
+func (manager *Manager) Templates() map[string]string {
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+	return CloneStringMap(manager.notificationTemplates)
+}
+
+func (manager *Manager) GetNotificationTemplates() map[string]string { return manager.Templates() }
+
+// Send 保持业务发送的异步 best-effort 语义；队列满时立即丢弃并计数。
+func (manager *Manager) Send(message *Message) {
+	if manager == nil {
+		return
+	}
+	targets, messageCopy := manager.deliveryTargets(message)
+	if len(targets) == 0 {
+		if message != nil {
+			manager.logf("event=notification.no_targets type=%s action=skip", message.Type)
+		}
+		return
+	}
+	for _, notifier := range targets {
+		work := job{notifier: notifier, message: CloneMessage(messageCopy)}
+		if err := manager.enqueue(context.Background(), work, false); err != nil {
+			count := manager.dropped.Add(1)
+			manager.logf("event=notification.queue_rejected notifier=%s reason=%v dropped=%d", notifier.GetName(), err, count)
+		}
+	}
+}
+
+func (manager *Manager) enqueue(ctx context.Context, work job, wait bool) error {
+	manager.enqueueMu.RLock()
+	defer manager.enqueueMu.RUnlock()
+	if manager.closed.Load() {
+		return fmt.Errorf("notification manager closed")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !wait {
+		select {
+		case manager.queue <- work:
+			return nil
+		default:
+			return fmt.Errorf("notification queue full")
+		}
+	}
+	select {
+	case manager.queue <- work:
+		return nil
+	case <-manager.ctx.Done():
+		return fmt.Errorf("notification manager closed")
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// SendAndWait 通过同一有界队列发送，并等待实际发送结果。
+func (manager *Manager) SendAndWait(ctx context.Context, message *Message) SendResult {
+	result := SendResult{Deliveries: []Delivery{}}
+	if manager == nil {
+		return result
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	targets, messageCopy := manager.deliveryTargets(message)
+	if len(targets) == 0 {
+		return result
+	}
+	results := make(chan Delivery, len(targets))
+	for _, notifier := range targets {
+		work := job{notifier: notifier, message: CloneMessage(messageCopy), result: results}
+		if err := manager.enqueue(ctx, work, true); err != nil {
+			result.Failed++
+			result.Deliveries = append(result.Deliveries, Delivery{Notifier: notifier.GetName(), Error: err.Error()})
+			manager.logf("event=notification.queue_rejected notifier=%s reason=%v", notifier.GetName(), err)
+		} else {
+			result.Attempted++
+		}
+	}
+	for received := 0; received < result.Attempted; received++ {
+		select {
+		case delivery := <-results:
+			result.Deliveries = append(result.Deliveries, delivery)
+			if delivery.Error == "" {
+				result.Succeeded++
+			} else {
+				result.Failed++
+			}
+		case <-ctx.Done():
+			result.Failed += result.Attempted - received
+			return result
+		}
+	}
+	return result
+}
+
+func (manager *Manager) deliveryTargets(message *Message) ([]Notifier, Message) {
+	if message == nil || manager.closed.Load() {
+		return nil, Message{}
+	}
+	manager.mu.RLock()
+	enabled := manager.enabled
+	notifiers := append([]Notifier(nil), manager.notifiers...)
+	rules := CloneRules(manager.notificationRules)
+	templates := CloneStringMap(manager.notificationTemplates)
+	language := manager.language
+	manager.mu.RUnlock()
+	if !enabled {
+		return nil, Message{}
+	}
+	messageCopy := CloneMessage(*message)
+	messageCopy.Timestamp = manager.now()
+	messageCopy = localizeMessage(messageCopy, language)
+	messageCopy.Content = renderTemplate(messageCopy, templates)
+	allowed, exists := rules[string(message.Type)]
+	if !exists || len(allowed) == 0 {
+		manager.logf("event=notification.no_rule type=%s action=skip", message.Type)
+		return nil, messageCopy
+	}
+	allowedSet := make(map[string]bool, len(allowed))
+	for _, name := range allowed {
+		allowedSet[name] = true
+	}
+	targets := make([]Notifier, 0, len(notifiers))
+	for _, notifier := range notifiers {
+		if notifier.IsEnabled() && allowedSet[notifier.GetName()] {
+			targets = append(targets, notifier)
+		}
+	}
+	return targets, messageCopy
+}
+
+func (manager *Manager) Dropped() uint64 {
+	if manager == nil {
+		return 0
+	}
+	return manager.dropped.Load()
+}
+
+func (manager *Manager) IsEnabled() bool {
+	if manager == nil {
+		return false
+	}
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+	return manager.enabled
+}
+
+// Close 可重复并发调用；拒绝新任务并排空已接收队列，不重试发送。
+// 内置适配器有网络超时；自定义通知器也必须有界返回。
+func (manager *Manager) Close() {
+	if manager == nil {
+		return
+	}
+	manager.closeOnce.Do(func() {
+		manager.closed.Store(true)
+		manager.cancel() // Wake senders waiting on a full queue before taking the write lock.
+		manager.enqueueMu.Lock()
+		close(manager.queue)
+		manager.enqueueMu.Unlock()
+		manager.workers.Wait()
+	})
+}
+
+func (manager *Manager) Enable() {
+	if manager == nil {
+		return
+	}
+	manager.mu.Lock()
+	manager.enabled = true
+	manager.mu.Unlock()
+	manager.logf("event=notification.enabled")
+}
+
+func (manager *Manager) Disable() {
+	if manager == nil {
+		return
+	}
+	manager.mu.Lock()
+	manager.enabled = false
+	manager.mu.Unlock()
+	manager.logf("event=notification.disabled")
+}
+
+func (manager *Manager) GetNotifiers() []map[string]interface{} {
+	if manager == nil {
+		return nil
+	}
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+	result := make([]map[string]interface{}, 0, len(manager.notifiers))
+	for _, notifier := range manager.notifiers {
+		result = append(result, map[string]interface{}{"name": notifier.GetName(), "enabled": notifier.IsEnabled()})
+	}
+	return result
+}
+
+func (manager *Manager) SendBackupStart(deviceName, deviceUDID string) {
+	manager.Send(&Message{Type: BackupStart, Level: LevelInfo, EventCode: string(BackupStart), DeviceName: deviceName, DeviceUDID: deviceUDID})
+}
+
+func (manager *Manager) SendBackupSuccess(deviceName, deviceUDID string) {
+	manager.Send(&Message{Type: BackupSuccess, Level: LevelInfo, EventCode: string(BackupSuccess), DeviceName: deviceName, DeviceUDID: deviceUDID})
+}
+
+func (manager *Manager) SendBackupFailed(deviceName, deviceUDID, reason string) {
+	manager.Send(&Message{Type: BackupFailed, Level: LevelError, EventCode: string(BackupFailed), DeviceName: deviceName, DeviceUDID: deviceUDID, ExtraFields: map[string]string{"reason": reason}})
+}
+
+func (manager *Manager) SendDeviceOnline(deviceName, deviceUDID string) {
+	manager.Send(&Message{Type: DeviceOnline, Level: LevelInfo, EventCode: string(DeviceOnline), DeviceName: deviceName, DeviceUDID: deviceUDID})
+}
+
+func (manager *Manager) SendDeviceOffline(deviceName, deviceUDID string) {
+	manager.Send(&Message{Type: DeviceOffline, Level: LevelWarning, EventCode: string(DeviceOffline), DeviceName: deviceName, DeviceUDID: deviceUDID})
+}
+
+func (manager *Manager) SendSystemError(title, content string) {
+	manager.Send(&Message{Type: SystemError, Level: LevelError, EventCode: string(SystemError), ExtraFields: map[string]string{"diagnostics": title + ": " + content}})
+}
+
+var templateVariablePattern = regexp.MustCompile(`\$\{([a-z_][a-z0-9_]*)\}`)
+
+// DefaultTemplates preserves the legacy Chinese examples for existing callers.
+// Persisted configuration uses MergeTemplates instead, so empty means built-in.
+func DefaultTemplates() map[string]string { return defaultTemplatesFor("zh-CN") }
+
+func MergeTemplates(templates map[string]string) map[string]string {
+	merged := make(map[string]string)
+	for event := range defaultTemplatesFor("zh-CN") {
+		merged[event] = ""
+	}
+	for key, value := range templates {
+		merged[key] = value
+	}
+	return merged
+}
+
+func ValidateTemplates(templates map[string]string) error {
+	knownTypes := map[string]bool{
+		string(BackupStart): true, string(BackupSuccess): true, string(BackupFailed): true,
+		string(BackupCheckAttention): true, string(BackupHistoryAttention): true,
+		string(DeviceOnline): true, string(DeviceOffline): true, string(SystemError): true,
+	}
+	knownVariables := map[string]bool{
+		"type": true, "level": true, "title": true, "content": true,
+		"execution_result": true, "check_result": true, "history_result": true,
+		"device_name": true, "device_udid": true, "timestamp": true, "reason": true, "diagnostics": true,
+	}
+	for eventType, template := range templates {
+		if !knownTypes[eventType] {
+			return i18n.NewError(i18n.NotificationEventUnknown, map[string]any{"setting": "notification_templates", "event": eventType})
+		}
+		if len(template) > 8192 {
+			return i18n.NewError(i18n.NotificationTemplateLength, map[string]any{"event": eventType, "max": 8192})
+		}
+		for _, match := range templateVariablePattern.FindAllStringSubmatch(template, -1) {
+			if !knownVariables[match[1]] {
+				return i18n.NewError(i18n.NotificationTemplateVariable, map[string]any{"event": eventType, "variable": "${" + match[1] + "}"})
+			}
+		}
+	}
+	return nil
+}
+
+func renderTemplate(message Message, templates map[string]string) string {
+	template := templates[string(message.Type)]
+	if template == "" {
+		return message.Content
+	}
+	values := map[string]string{
+		"type": string(message.Type), "level": string(message.Level), "title": message.Title,
+		"content": message.Content, "device_name": message.DeviceName, "device_udid": message.DeviceUDID,
+		"timestamp": message.Timestamp.Format(time.RFC3339),
+	}
+	for key, value := range message.Params {
+		values[key] = value
+	}
+	for key, value := range message.ExtraFields {
+		values[key] = value
+	}
+	return templateVariablePattern.ReplaceAllStringFunc(template, func(variable string) string {
+		name := strings.TrimSuffix(strings.TrimPrefix(variable, "${"), "}")
+		return values[name]
+	})
+}
+
+// ValidateRules 校验规则只引用已配置的通知器；禁用绑定保留，投递仍仅限启用目标。
+func ValidateRules(rules map[string][]string, notifiers []map[string]interface{}) error {
+	knownTypes := map[string]bool{
+		string(BackupStart): true, string(BackupSuccess): true, string(BackupFailed): true,
+		string(BackupCheckAttention): true, string(BackupHistoryAttention): true,
+		string(DeviceOnline): true, string(DeviceOffline): true, string(SystemError): true,
+	}
+	knownNotifiers := make(map[string]bool, len(notifiers))
+	for _, notifier := range notifiers {
+		if name, ok := notifier["name"].(string); ok {
+			knownNotifiers[name] = true
+		}
+	}
+	for messageType, names := range rules {
+		if !knownTypes[messageType] {
+			return i18n.NewError(i18n.NotificationEventUnknown, map[string]any{"setting": "notification_rules", "event": messageType})
+		}
+		seen := make(map[string]bool, len(names))
+		for _, name := range names {
+			if !knownNotifiers[name] {
+				return i18n.NewError(i18n.NotificationRuleTargetMissing, map[string]any{"event": messageType, "channel": name})
+			}
+			if seen[name] {
+				return i18n.NewError(i18n.NotificationRuleTargetDuplicate, map[string]any{"event": messageType, "channel": name})
+			}
+			seen[name] = true
+		}
+	}
+	return nil
+}
+
+// NewManagerFromConfig 根据已由应用层解密的配置构造通知管理器。
+func NewManagerFromConfig(config *Config, allowPrivate []netip.Prefix, options Options) (*Manager, error) {
+	if config == nil {
+		return nil, i18n.NewError(i18n.NotificationConfigRequired, nil)
+	}
+	language, err := NormalizeLanguage(config.Language)
+	if err != nil {
+		return nil, err
+	}
+	manager := NewManager(options)
+	_ = manager.SetLanguage(language)
+	if err := manager.SetTemplates(config.NotificationTemplates); err != nil {
+		manager.Close()
+		return nil, err
+	}
+	if !config.Enabled {
+		manager.Disable()
+	}
+	register := func(notifier Notifier, channel, name string) error {
+		if notifier.IsEnabled() {
+			if err := manager.AddNotifier(notifier); err != nil {
+				manager.Close()
+				return i18n.WithNotificationChannel(err, channel, name)
+			}
+		} else {
+			// Disabled drafts need not have credentials, but remain known rule targets.
+			manager.notifiers = append(manager.notifiers, notifier)
+		}
+		return nil
+	}
+	for _, item := range config.TelegramConfigs {
+		if err := register(NewTelegramNotifier(item), "Telegram", item.Name); err != nil {
+			return nil, err
+		}
+	}
+	for _, item := range config.EmailConfigs {
+		if err := register(NewEmailNotifier(item), "Email", item.Name); err != nil {
+			return nil, err
+		}
+	}
+	for _, item := range config.WecomConfigs {
+		if err := register(NewWecomNotifier(item), "WeCom", item.Name); err != nil {
+			return nil, err
+		}
+	}
+	for _, item := range config.BarkConfigs {
+		if err := register(NewBarkNotifierWithAllowlist(item, allowPrivate), "Bark", item.Name); err != nil {
+			return nil, err
+		}
+	}
+	for _, item := range config.WebhookConfigs {
+		if err := register(NewWebhookNotifierWithAllowlist(item, allowPrivate), "Webhook", item.Name); err != nil {
+			return nil, err
+		}
+	}
+	if err := ValidateRules(config.NotificationRules, manager.GetNotifiers()); err != nil {
+		manager.Close()
+		return nil, err
+	}
+	if err := manager.SetTemplates(config.NotificationTemplates); err != nil {
+		manager.Close()
+		return nil, err
+	}
+	manager.SetRules(MigrateBackupOutcomeRules(config.NotificationRules))
+	return manager, nil
+}

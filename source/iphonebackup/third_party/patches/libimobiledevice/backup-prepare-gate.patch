@@ -1,0 +1,566 @@
+--- a/tools/idevicebackup2.c
++++ b/tools/idevicebackup2.c
+@@ -126,8 +126,16 @@
+ 	return result;
+ }
+ 
++static int iosbk_prepare_enabled;
++static int iosbk_prepare_disconnected;
++static int iosbk_prepare_teardown;
+ static int verbose = 1;
+-static int quit_flag = 0;
++#ifdef __linux__
++/* Lock-free on the supported x86-64 target; NP and signal cancellation share it. */
++static _Atomic sig_atomic_t quit_flag = 0;
++#else
++static volatile sig_atomic_t quit_flag = 0;
++#endif
+ static int passcode_requested = 0;
+ 
+ #define PRINT_VERBOSE(min_level, ...) if (verbose >= min_level) { printf(__VA_ARGS__); };
+@@ -162,7 +170,11 @@
+ 
+ static void notify_cb(const char *notification, void *userdata)
+ {
+-	if (strlen(notification) == 0) {
++	if (!notification || !*notification) {
++		if (iosbk_prepare_enabled && !__atomic_load_n(&iosbk_prepare_teardown, __ATOMIC_RELAXED)) {
++			__atomic_store_n(&iosbk_prepare_disconnected, 1, __ATOMIC_RELAXED);
++			quit_flag = 1;
++		}
+ 		return;
+ 	}
+ 	if (!strcmp(notification, NP_SYNC_CANCEL_REQUEST)) {
+@@ -178,6 +190,8 @@
+ 		PRINT_VERBOSE(1, "Unhandled notification '%s' (TODO: implement)\n", notification);
+ 	}
+ }
++
++#include "backup_prepare.h"
+ 
+ static void mobilebackup_afc_get_file_contents(afc_client_t afc, const char *filename, char **data, uint64_t *size)
+ {
+@@ -2017,6 +2031,9 @@
+ 			print_usage(argc, argv, 0);
+ 			return 0;
+ 		case 'v':
++#ifdef __linux__
++			puts("IOSBACKUP_BACKUP_PREPARE_V1");
++#endif
+ 			printf("%s %s\n", TOOL_NAME, PACKAGE_VERSION);
+ 			return 0;
+ 		case OPT_SYSTEM:
+@@ -2154,6 +2171,8 @@
+ 	}
+ 
+ 	iosbk_steps_start(cmd);
++	/* help/version returned above, without waiting or contacting a device. */
++	if (iosbk_prepare_start(cmd) < 0) return -1;
+ 
+ 	/* verify options */
+ 	if (cmd == -1) {
+@@ -2308,7 +2327,7 @@
+ 		iosbk_step(IOSBK_STEP_NOTIFICATION_CONNECTION, IOSBK_STEP_BEGIN);
+ 		np_error_t np_result = np_client_new(device, service, &np);
+ 		iosbk_step_result(IOSBK_STEP_NOTIFICATION_CONNECTION, np_result == NP_E_SUCCESS && np);
+-		np_set_notify_callback(np, notify_cb, NULL);
++		np_error_t callback_result = np_set_notify_callback(np, notify_cb, NULL);
+ 		const char *noties[7] = {
+ 			NP_SYNC_CANCEL_REQUEST,
+ 			NP_SYNC_SUSPEND_REQUEST,
+@@ -2318,7 +2337,13 @@
+ 			"com.apple.LocalAuthentication.ui.dismissed",
+ 			NULL
+ 		};
+-		np_observe_notifications(np, noties);
++		np_error_t observe_result = np_observe_notifications(np, noties);
++		if (iosbk_prepare_enabled && (np_result != NP_E_SUCCESS || !np ||
++		    callback_result != NP_E_SUCCESS || observe_result != NP_E_SUCCESS)) {
++			iosbk_prepare_fail();
++			cmd = CMD_LEAVE;
++			goto checkpoint;
++		}
+ 	} else {
+ 		printf("ERROR: Could not start service %s: %s\n", NP_SERVICE_NAME, lockdownd_strerror(ldret));
+ 		cmd = CMD_LEAVE;
+@@ -2386,6 +2411,8 @@
+ 			goto checkpoint;
+ 		}
+ 
++		/* Empty bootstrap Info cannot describe the later prepared target. */
++		if (iosbk_prepare_enabled) { free(info_path); info_path = NULL; }
+ 		/* verify existing Info.plist */
+ 		if (info_path && (stat(info_path, &st) == 0) && cmd != CMD_CLOUD) {
+ 			PRINT_VERBOSE(1, "Reading Info.plist from backup.\n");
+@@ -2457,21 +2484,24 @@
+ 			case CMD_BACKUP:
+ 			PRINT_VERBOSE(1, "Starting backup...\n");
+ 
+-			/* make sure backup device sub-directory exists */
+-			char* devbackupdir = string_build_path(backup_directory, source_udid, NULL);
+-			__mkdir(devbackupdir, 0755);
+-			free(devbackupdir);
+-
+-			if (strcmp(source_udid, udid) != 0) {
+-				/* handle different source backup directory */
+-				// make sure target backup device sub-directory exists
+-				devbackupdir = string_build_path(backup_directory, udid, NULL);
++			/* Gate bootstrap stays empty; no target data is touched until ready. */
++			if (!iosbk_prepare_enabled) {
++				/* make sure backup device sub-directory exists */
++				char* devbackupdir = string_build_path(backup_directory, source_udid, NULL);
+ 				__mkdir(devbackupdir, 0755);
+ 				free(devbackupdir);
+ 
+-				// use Info.plist path in target backup folder */
+-				free(info_path);
+-				info_path = string_build_path(backup_directory, udid, "Info.plist", NULL);
++				if (strcmp(source_udid, udid) != 0) {
++					/* handle different source backup directory */
++					// make sure target backup device sub-directory exists
++					devbackupdir = string_build_path(backup_directory, udid, NULL);
++					__mkdir(devbackupdir, 0755);
++					free(devbackupdir);
++
++					// use Info.plist path in target backup folder */
++					free(info_path);
++					info_path = string_build_path(backup_directory, udid, "Info.plist", NULL);
++				}
+ 			}
+ 
+ 			/* TODO: check domain com.apple.mobile.backup key RequiresEncrypt and WillEncrypt with lockdown */
+@@ -2487,19 +2517,28 @@
+ 				fprintf(stderr, "Failed to generate Info.plist - aborting\n");
+ 				cmd = CMD_LEAVE;
+ 			}
+-			remove_file(info_path);
+-			plist_write_to_file(info_plist, info_path, PLIST_FORMAT_XML, 0);
+-			free(info_path);
+-
+-			plist_free(info_plist);
+-			info_plist = NULL;
++			if (iosbk_prepare_enabled) {
++				/* Keep this newly generated Info alive across parent baseline copying. */
++				if (!info_plist || iosbk_prepare_stopped()) {
++					iosbk_prepare_fail();
++					cmd = CMD_LEAVE;
++					break;
++				}
++			} else {
++				remove_file(info_path);
++				plist_write_to_file(info_plist, info_path, PLIST_FORMAT_XML, 0);
++				free(info_path);
++				info_path = NULL;
++				plist_free(info_plist);
++				info_plist = NULL;
++			}
+ 
+ 			if (cmd_flags & CMD_FLAG_FORCE_FULL_BACKUP) {
+ 				PRINT_VERBOSE(1, "Enforcing full backup from device.\n");
+ 				opts = plist_new_dict();
+ 				plist_dict_set_item(opts, "ForceFullBackup", plist_new_bool(1));
+ 			}
+-			/* request backup from device with manifest from last backup */
++			/* Backup sends options, not a Manifest; later file reads use the baseline. */
+ 			if (willEncrypt) {
+ 				PRINT_VERBOSE(1, "Backup will be encrypted.\n");
+ 			} else {
+@@ -2512,10 +2551,12 @@
+ 			if (opts)
+ 				plist_free(opts);
+ 			if (err == MOBILEBACKUP2_E_SUCCESS) {
+-				if (is_full_backup) {
+-					PRINT_VERBOSE(1, "Full backup mode.\n");
+-				}	else {
+-					PRINT_VERBOSE(1, "Incremental backup mode.\n");
++				if (!iosbk_prepare_enabled) {
++					if (is_full_backup) {
++						PRINT_VERBOSE(1, "Full backup mode.\n");
++					} else {
++						PRINT_VERBOSE(1, "Incremental backup mode.\n");
++					}
+ 				}
+ 				if (device_version >= IDEVICE_DEVICE_VERSION(16,1,0)) {
+ 					/* let's wait 2 second to see if the device passcode is requested */
+@@ -2763,6 +2804,16 @@
+ 				} else if (mberr != MOBILEBACKUP2_E_SUCCESS) {
+ 					PRINT_VERBOSE(0, "ERROR: Could not receive from mobilebackup2 (%d)\n", mberr);
+ 					quit_flag++;
++					goto files_out;
++				}
++
++				/* The pending message and all device clients/locks stay alive here. */
++				if (iosbk_prepare_before_dispatch(message, dlmsg, &backup_directory,
++				    &info_path, &info_plist, udid, cmd_flags & CMD_FLAG_FORCE_FULL_BACKUP,
++				    &is_full_backup) < 0) {
++					operation_ok = 0;
++					result_code = -1;
++					quit_flag = 1;
+ 					goto files_out;
+ 				}
+ 
+@@ -3016,6 +3067,7 @@
+ 				}
+ 			} while (1);
+ 
++			result_code = iosbk_prepare_result(result_code, &operation_ok);
+ 			plist_free(message);
+ 			free(dlmsg);
+ 
+@@ -3126,6 +3178,11 @@
+ 		lockdown = NULL;
+ 	}
+ 
++	if (iosbk_prepare_enabled) {
++		result_code = iosbk_prepare_result(result_code, NULL);
++		/* Intentional NP Shutdown can race an empty callback; not a wait loss. */
++		__atomic_store_n(&iosbk_prepare_teardown, 1, __ATOMIC_RELAXED);
++	}
+ 	if (lockdown) {
+ 		lockdownd_client_free(lockdown);
+ 		lockdown = NULL;
+@@ -3157,6 +3214,12 @@
+ 		free(udid);
+ 		udid = NULL;
+ 	}
++	result_code = iosbk_prepare_result(result_code, NULL);
++	if (iosbk_prepare_enabled) {
++		free(info_path);
++		plist_free(info_plist);
++	}
++	iosbk_prepare_cleanup();
+ 	if (source_udid) {
+ 		free(source_udid);
+ 		source_udid = NULL;
+--- /dev/null
++++ b/tools/backup_prepare.h
+@@ -0,0 +1,329 @@
++/* Private backup-only preparation barrier. One device-ready observation, one
++ * parent packet, same MB2 request/message/clients/sync lock. No device I/O or
++ * watchdog activity here; device ready is NOT proof of passcode authorization.
++ * The inherited writer open-file-description is retained until process exit. */
++#include <fcntl.h>
++#include <limits.h>
++
++/* enabled/disconnected are declared before the NP callback in the CLI. */
++static int iosbk_prepare_state; /* 0 idle, 1 waiting, 2 prepared, -1 failed */
++static int iosbk_prepare_socket = -1;
++static int iosbk_prepare_writer = -1;
++static char *iosbk_prepare_directory;
++
++static int iosbk_prepare_fail(void)
++{
++	if (iosbk_prepare_state != -1) {
++		fprintf(stderr, "IOSBACKUP_BACKUP_PREPARE: preparation failed; backup aborted.\n");
++		fflush(stderr);
++	}
++	iosbk_prepare_state = -1;
++	if (iosbk_prepare_socket >= 0) close(iosbk_prepare_socket);
++	iosbk_prepare_socket = -1;
++	return -1;
++}
++
++static int iosbk_prepare_stopped(void)
++{
++	return quit_flag || __atomic_load_n(&iosbk_prepare_disconnected, __ATOMIC_RELAXED);
++}
++
++#ifdef __linux__
++#include <poll.h>
++#include <sys/socket.h>
++#include <sys/un.h>
++
++static int iosbk_prepare_start(int cmd)
++{
++	const char *env = getenv("IOSBK_BACKUP_PREPARE_FD");
++	iosbk_prepare_enabled = cmd == CMD_BACKUP && env && !strcmp(env, "3");
++	if (!iosbk_prepare_enabled) return 0;
++	iosbk_prepare_socket = 3;
++	int type = 0;
++	socklen_t length = sizeof(type);
++	struct sockaddr_un address;
++	socklen_t size = sizeof(address);
++	if (getsockopt(3, SOL_SOCKET, SO_TYPE, &type, &length) < 0 ||
++	    type != SOCK_SEQPACKET || getsockname(3, (struct sockaddr *)&address, &size) < 0 ||
++	    address.sun_family != AF_UNIX) return iosbk_prepare_fail();
++	size = sizeof(address);
++	if (getpeername(3, (struct sockaddr *)&address, &size) < 0 ||
++	    address.sun_family != AF_UNIX || fcntl(3, F_SETFD, FD_CLOEXEC) < 0)
++		return iosbk_prepare_fail();
++	return 0;
++}
++
++/* poll, not blocking send/recv: cancellation and NP loss are checked at most
++ * every 250ms. Parent EOF/error wins even when a response is queued. */
++static int iosbk_prepare_poll(short events)
++{
++	for (;;) {
++		if (iosbk_prepare_stopped()) return -1;
++		struct pollfd p = {iosbk_prepare_socket, events, 0};
++		int n = poll(&p, 1, 250);
++		if (n < 0 && errno == EINTR) continue;
++		if (n < 0 || iosbk_prepare_stopped()) return -1;
++		if (!n) continue;
++		if (p.revents & (POLLHUP | POLLERR | POLLNVAL)) return -1;
++		if (p.revents & events) return 0;
++	}
++}
++
++static int iosbk_prepare_utf8(const unsigned char *s, size_t n)
++{
++	for (size_t i = 0; i < n;) {
++		unsigned c = s[i++], value, count, minimum;
++		if (c < 0x80) continue;
++		if (c >= 0xc2 && c <= 0xdf) { value=c&31; count=1; minimum=0x80; }
++		else if (c >= 0xe0 && c <= 0xef) { value=c&15; count=2; minimum=0x800; }
++		else if (c >= 0xf0 && c <= 0xf4) { value=c&7; count=3; minimum=0x10000; }
++		else return 0;
++		if (count > n-i) return 0;
++		while (count--) {
++			c = s[i++];
++			if ((c & 0xc0) != 0x80) return 0;
++			value = (value << 6) | (c & 63);
++		}
++		if (value < minimum || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return 0;
++	}
++	return 1;
++}
++
++static int iosbk_prepare_path(const char *path)
++{
++	if (!path || path[0] != '/' || strlen(path) >= PATH_MAX ||
++	    !iosbk_prepare_utf8((const unsigned char *)path, strlen(path))) return 0;
++	const char *p = path+1;
++	while (*p) {
++		const char *end = strchr(p, '/');
++		size_t n = end ? (size_t)(end-p) : strlen(p);
++		if (!n || n > NAME_MAX || (n == 1 && *p == '.') ||
++		    (n == 2 && p[0] == '.' && p[1] == '.')) return 0;
++		if (!end) break;
++		p = end+1;
++		if (!*p) return 0;
++	}
++	return 1;
++}
++
++/* All delivered rights are closed on failure, including MSG_CTRUNC. Linux
++ * closes undisclosed truncated rights; reserve space to inspect multiple fds. */
++static int iosbk_prepare_response(char **directory, int *writer)
++{
++	unsigned char payload[PATH_MAX+2];
++	union { struct cmsghdr align; unsigned char bytes[CMSG_SPACE(16*sizeof(int))]; } control;
++	struct iovec iov = {payload, sizeof(payload)};
++	struct msghdr msg = {0};
++	msg.msg_iov = &iov; msg.msg_iovlen = 1;
++	msg.msg_control = control.bytes; msg.msg_controllen = sizeof(control.bytes);
++	ssize_t n = recvmsg(iosbk_prepare_socket, &msg, MSG_DONTWAIT | MSG_CMSG_CLOEXEC);
++	int fd = -1, count = 0, invalid = n <= 0;
++	if (n < 0) return -1;
++	for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c)) {
++		if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS ||
++		    c->cmsg_len < CMSG_LEN(0)) { invalid = 1; continue; }
++		size_t bytes = c->cmsg_len-CMSG_LEN(0);
++		if (bytes % sizeof(int)) invalid = 1;
++		for (size_t i = 0; i < bytes/sizeof(int); i++) {
++			int received;
++			memcpy(&received, (unsigned char *)CMSG_DATA(c)+i*sizeof(int), sizeof(int));
++			if (++count == 1) fd = received;
++			else close(received);
++		}
++	}
++	if (msg.msg_flags & (MSG_TRUNC | MSG_CTRUNC)) invalid = 1;
++	if (n < 4 || payload[0] != 1 || payload[1] > 1 ||
++	    payload[n-1] != 0 || memchr(payload+2, 0, n-3)) invalid = 1;
++	if (!invalid && (count != payload[1] || !iosbk_prepare_path((char *)payload+2))) invalid = 1;
++	struct stat path_st, fd_st;
++	if (!invalid && (stat((char *)payload+2, &path_st) < 0 || !S_ISDIR(path_st.st_mode))) invalid = 1;
++	if (!invalid && fd >= 0 && (fstat(fd, &fd_st) < 0 || !S_ISDIR(fd_st.st_mode) ||
++	    path_st.st_dev != fd_st.st_dev || path_st.st_ino != fd_st.st_ino)) invalid = 1;
++	if (iosbk_prepare_stopped()) invalid = 1;
++	char *copy = invalid ? NULL : strdup((char *)payload+2);
++	if (!copy) {
++		if (fd >= 0) close(fd);
++		return -1;
++	}
++	*directory = copy; *writer = fd;
++	return 0;
++}
++
++static int iosbk_prepare_exchange(char **directory, int *writer)
++{
++	const char ready = 'R';
++	for (;;) {
++		if (iosbk_prepare_poll(POLLOUT) < 0) return -1;
++		ssize_t n = send(iosbk_prepare_socket, &ready, 1, MSG_NOSIGNAL | MSG_DONTWAIT);
++		if (n == 1) break;
++		if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
++		return -1;
++	}
++	if (iosbk_prepare_poll(POLLIN) < 0) return -1;
++	return iosbk_prepare_response(directory, writer);
++}
++#else
++static int iosbk_prepare_start(int cmd)
++{
++	const char *env = getenv("IOSBK_BACKUP_PREPARE_FD");
++	iosbk_prepare_enabled = cmd == CMD_BACKUP && env && !strcmp(env, "3");
++	return iosbk_prepare_enabled ? iosbk_prepare_fail() : 0;
++}
++#endif
++
++/* Reject malformed whitelisted commands without starting preparation. Terminal,
++ * DeviceReady, Ping and unknown commands are never readiness observations. */
++static int iosbk_prepare_string(plist_t node)
++{
++	uint64_t n = 0;
++	const char *s = plist_get_node_type(node) == PLIST_STRING ? plist_get_string_ptr(node, &n) : NULL;
++	return s && n == strlen(s);
++}
++
++static int iosbk_prepare_command(plist_t message, const char *id)
++{
++	static const struct { const char *id; int kind; } commands[] = {
++		{"DLMessageDownloadFiles", 1}, {"DLMessageUploadFiles", 2},
++		{"DLContentsOfDirectory", 3}, {"DLMessageCreateDirectory", 3},
++		{"DLMessageMoveFiles", 4}, {"DLMessageMoveItems", 4},
++		{"DLMessageRemoveFiles", 1}, {"DLMessageRemoveItems", 1},
++		{"DLMessageCopyItem", 5}, {"DLMessageGetFreeDiskSpace", 6},
++		{"DLMessagePurgeDiskSpace", 6}
++	};
++	if (!id) return -1;
++	int kind = 0;
++	for (size_t i=0; i<sizeof(commands)/sizeof(commands[0]); i++)
++		if (!strcmp(id, commands[i].id)) { kind=commands[i].kind; break; }
++	if (!kind) return 0;
++	if (plist_get_node_type(message) != PLIST_ARRAY || !plist_array_get_size(message)) return -1;
++	plist_t first = plist_array_get_item(message, 0);
++	if (!iosbk_prepare_string(first) || strcmp(plist_get_string_ptr(first, NULL), id)) return -1;
++	if (kind == 6) return 1;
++	plist_t arg = plist_array_get_item(message, 1);
++	/* Upload filenames arrive on the raw channel; upstream ignores arg 1. */
++	if (kind == 2) return plist_array_get_size(message) >= 4 ? 1 : -1;
++	if (kind == 3) return iosbk_prepare_string(arg) ? 1 : -1;
++	if (kind == 5) return iosbk_prepare_string(arg) && iosbk_prepare_string(plist_array_get_item(message,2)) ? 1 : -1;
++	if (kind == 1) {
++		if (plist_get_node_type(arg) != PLIST_ARRAY) return -1;
++		for (uint32_t i=0; i<plist_array_get_size(arg); i++)
++			if (!iosbk_prepare_string(plist_array_get_item(arg,i))) return -1;
++		return 1;
++	}
++	if (plist_get_node_type(arg) != PLIST_DICT) return -1;
++	plist_dict_iter iter = NULL;
++	plist_dict_new_iter(arg, &iter);
++	if (!iter) return -1;
++	int valid = 1;
++	for (;;) {
++		char *key = NULL; plist_t value = NULL;
++		plist_dict_next_item(arg, iter, &key, &value);
++		if (!key) break;
++		free(key);
++		if (!iosbk_prepare_string(value)) { valid=0; break; }
++	}
++	free(iter);
++	return valid ? 1 : -1;
++}
++
++static int iosbk_prepare_before_dispatch(plist_t message, const char *id,
++	char **backup_directory, char **info_path, plist_t *new_info, const char *udid,
++	int force_full, int *is_full)
++{
++	if (!iosbk_prepare_enabled) return 0;
++	if (iosbk_prepare_state < 0 || iosbk_prepare_stopped()) return iosbk_prepare_fail();
++	if (iosbk_prepare_state == 2) return 0;
++	int command = iosbk_prepare_command(message, id);
++	if (command < 0) return iosbk_prepare_fail();
++	if (!command) return 0;
++	iosbk_prepare_state = 1;
++	fprintf(stderr, "IOSBACKUP_BACKUP_PREPARE: device ready; waiting for backup preparation.\n");
++	fflush(stderr);
++#ifdef __linux__
++	char *directory = NULL, *path = NULL, *xml = NULL;
++	int writer = -1, parentfd = -1, dirfd = -1, infofd = -1;
++	uint32_t length = 0;
++	if (iosbk_prepare_exchange(&directory, &writer) < 0) return iosbk_prepare_fail();
++	/* Validate before ANY old-data I/O; a UDID is one directory component. */
++	if (!udid || !*udid || strchr(udid,'/') || !strcmp(udid,".") || !strcmp(udid,"..") ||
++	    strlen(udid) > NAME_MAX || !*new_info || iosbk_prepare_stopped()) goto failed;
++	path = string_build_path(directory, udid, "Info.plist", NULL);
++	if (!path) goto failed; /* bookkeeping only; never reopen this full path */
++	/* The checked writer pins the parent; without one, own a temporary parent fd.
++	 * Pin the device directory too: stat(fullpath) would follow a swapped symlink. */
++	parentfd = writer >= 0 ? writer : open(directory, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	if (parentfd < 0) goto failed;
++	dirfd = openat(parentfd, udid, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	if (dirfd < 0) {
++		if (errno != ENOENT || mkdirat(parentfd, udid, 0755) < 0) goto failed;
++		dirfd = openat(parentfd, udid, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++		if (dirfd < 0) goto failed;
++	}
++	struct stat st;
++	int exists = fstatat(dirfd, "Info.plist", &st, AT_SYMLINK_NOFOLLOW) == 0;
++	if (!exists && errno != ENOENT) goto failed;
++	if (plist_to_xml(*new_info, &xml, &length) != PLIST_ERR_SUCCESS || !xml || !length ||
++	    iosbk_prepare_stopped()) goto failed;
++	/* Replace the name: never truncate an inode shared with a saved baseline.
++	 * Parent has finished baseline copying, so it cannot overwrite this new Info.
++	 * Exclusive no-follow creation also fails closed if a name is inserted here. */
++	if (unlinkat(dirfd, "Info.plist", 0) < 0 && errno != ENOENT) goto failed;
++	infofd = openat(dirfd, "Info.plist", O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC, 0666);
++	if (infofd < 0) goto failed;
++	for (size_t offset = 0; offset < length;) {
++		if (iosbk_prepare_stopped()) goto failed;
++		ssize_t n = write(infofd, xml+offset, length-offset);
++		if (n < 0 && errno == EINTR) continue;
++		if (n <= 0) goto failed;
++		offset += (size_t)n;
++	}
++	/* Do not retry close after an error: Linux has already released the fd. */
++	int closed = close(infofd); infofd = -1;
++	if (closed < 0) goto failed;
++	closed = close(dirfd); dirfd = -1;
++	if (closed < 0) goto failed;
++	if (parentfd != writer) {
++		closed = close(parentfd); parentfd = -1;
++		if (closed < 0) goto failed;
++	}
++	if (iosbk_prepare_stopped()) goto failed;
++	plist_mem_free(xml); xml = NULL;
++	free(*info_path); *info_path = path;
++	iosbk_prepare_directory = directory;
++	*backup_directory = directory;
++	iosbk_prepare_writer = writer; /* deliberately no close in normal cleanup */
++	*is_full = force_full || !exists;
++	plist_free(*new_info); *new_info = NULL;
++	iosbk_prepare_state = 2;
++	close(iosbk_prepare_socket); iosbk_prepare_socket = -1;
++	if (*is_full) { PRINT_VERBOSE(1, "Full backup mode.\n"); }
++	else { PRINT_VERBOSE(1, "Incremental backup mode.\n"); }
++	return 0;
++failed:
++	if (infofd >= 0) close(infofd);
++	if (dirfd >= 0) close(dirfd);
++	if (parentfd >= 0 && parentfd != writer) close(parentfd);
++	if (writer >= 0) close(writer);
++	plist_mem_free(xml);
++	free(directory); free(path);
++#endif
++	return iosbk_prepare_fail();
++}
++
++/* A terminal result before preparation cannot become a local backup success. */
++static int iosbk_prepare_result(int result, int *operation_ok)
++{
++	if (iosbk_prepare_enabled && (iosbk_prepare_state != 2 || iosbk_prepare_stopped())) {
++		if (operation_ok) *operation_ok = 0;
++		return result ? result : -1;
++	}
++	return result;
++}
++
++static void iosbk_prepare_cleanup(void)
++{
++	if (iosbk_prepare_socket >= 0) close(iosbk_prepare_socket);
++	iosbk_prepare_socket = -1;
++	free(iosbk_prepare_directory); iosbk_prepare_directory = NULL;
++	/* Writer fd stays open through all device/NP/AFC cleanup and main return. */
++}

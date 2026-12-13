@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "name": "usbmuxd",
+      "ref": "79c8b38d1488a6b07e1e68f39d8caec3f1a45622",
+      "source": "https://codeload.github.com/libimobiledevice/usbmuxd/tar.gz/79c8b38d1488a6b07e1e68f39d8caec3f1a45622",
+      "archive": "usbmuxd.tar.gz",
+      "bytes": 61723,
+      "sha256": "a4312626468a2c65850fda68191d461873a47bff79f05d82bea7c17e73e535eb",
+      "license": "GPL-2.0-or-GPL-3.0"
+    },
+    {
+      "name": "libplist",
+      "ref": "32428abacb909988e8e960a8845a6430b17b6a60",
+      "source": "https://codeload.github.com/libimobiledevice/libplist/tar.gz/32428abacb909988e8e960a8845a6430b17b6a60",
+      "archive": "libplist.tar.gz",
+      "bytes": 267422,
+      "sha256": "2f979e317ebbbfb0f2e850475f106c326df65d63d8d6bcc02076083ecae64478",
+      "license": "LGPL-2.1-or-later"
+    },
+    {
+      "name": "libusb",
+      "ref": "v1.0.26",
+      "source": "https://codeload.github.com/libusb/libusb/tar.gz/refs/tags/v1.0.26",
+      "archive": "libusb.tar.gz",
+      "bytes": 383856,
+      "sha256": "a09bff99c74e03e582aa30759cada218ea8fa03580517e52d463c59c0b25e240",
+      "license": "LGPL-2.1-or-later"
+    }
+  ],
+  "scope": "公开源码及头文件；不含私有补丁或二进制"
+}

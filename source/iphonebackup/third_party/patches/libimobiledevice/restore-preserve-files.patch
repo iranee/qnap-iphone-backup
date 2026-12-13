@@ -1,0 +1,841 @@
+--- a/tools/idevicebackup2.c
++++ b/tools/idevicebackup2.c
+@@ -158,6 +158,8 @@
+ 	CMD_FLAG_RESTORE_SKIP_APPS          = (1 << 12)
+ };
+ 
++#include "restore_preserve.h"
++
+ static int backup_domain_changed = 0;
+ 
+ static void notify_cb(const char *notification, void *userdata)
+@@ -271,6 +273,12 @@
+ 
+ static int remove_file(const char* path)
+ {
++#ifdef __linux__
++	if (iosbk_preserve_enabled) {
++		const char *relative = iosbk_preserve_relative(path);
++		return relative && iosbk_preserve_remove(relative) == 0 ? 0 : iosbk_preserve_error;
++	}
++#endif
+ 	int e = 0;
+ #ifdef _WIN32
+ 	if (!DeleteFile(path)) {
+@@ -286,6 +294,12 @@
+ 
+ static int remove_directory(const char* path)
+ {
++#ifdef __linux__
++	if (iosbk_preserve_enabled) {
++		const char *relative = iosbk_preserve_relative(path);
++		return relative && iosbk_preserve_remove(relative) == 0 ? 0 : iosbk_preserve_error;
++	}
++#endif
+ 	int e = 0;
+ #ifdef _WIN32
+ 	if (!RemoveDirectory(path)) {
+@@ -345,6 +359,12 @@
+ 
+ static int rmdir_recursive(const char* path)
+ {
++#ifdef __linux__
++	if (iosbk_preserve_enabled) {
++		const char *relative = iosbk_preserve_relative(path);
++		return relative && iosbk_preserve_remove(relative) == 0 ? 0 : iosbk_preserve_error;
++	}
++#endif
+ 	int res = 0;
+ 	struct entry *files = NULL;
+ 	struct entry *directories = NULL;
+@@ -666,7 +686,7 @@
+ 	plist_t status_plist = NULL;
+ 	char *file_path = string_build_path(path, udid, "Status.plist", NULL);
+ 
+-	plist_read_from_file(file_path, &status_plist, NULL);
++	iosbk_read_plist(file_path, &status_plist, NULL);
+ 	free(file_path);
+ 	if (!status_plist) {
+ 		printf("Could not read Status.plist!\n");
+@@ -1849,4 +1869,7 @@
+ 			printf("%s %s\n", TOOL_NAME, PACKAGE_VERSION);
++#ifdef __linux__
++			puts("IOSBACKUP_RESTORE_PRESERVE_V1");
++#endif
+ 			return 0;
+ 		case OPT_SYSTEM:
+ 			cmd_flags |= CMD_FLAG_RESTORE_SYSTEM_FILES;
+@@ -2005,6 +2028,16 @@
+ 		}
+ 	}
+ 
++	/* Capability probing (--version) returns above, without contacting a device. */
++	iosbk_preserve_enabled = iosbk_preserve_requested(cmd);
++	if (iosbk_preserve_enabled) {
++		if (iosbk_preserve_init(backup_directory) < 0) return -1;
++		backup_directory = iosbk_preserve_root;
++		const char *sent = getenv("IOSBK_RESTORE_TRANSFER");
++		iosbk_transfer_enabled = sent && !strcmp(sent, "1");
++		iosbk_transfer_emit(1);
++	}
++
+ 	ret = idevice_new_with_options(&device, udid, (use_network) ? IDEVICE_LOOKUP_NETWORK : IDEVICE_LOOKUP_USBMUX);
+ 	if (ret != IDEVICE_E_SUCCESS) {
+ 		if (udid) {
+@@ -2022,6 +2055,16 @@
+ 	if (!source_udid) {
+ 		source_udid = strdup(udid);
+ 	}
++
++#ifdef __linux__
++	if (iosbk_preserve_enabled &&
++	    (iosbk_preserve_valid(source_udid) < 0 || strchr(source_udid, '/') ||
++	     iosbk_preserve_valid(udid) < 0 || strchr(udid, '/'))) {
++		idevice_free(device);
++		iosbk_preserve_fail(EINVAL);
++		return -1;
++	}
++#endif
+ 
+ 	uint8_t is_encrypted = 0;
+ 	char *info_path = NULL;
+@@ -2056,11 +2099,11 @@
+ 				return -1;
+ 			}
+ 			char* manifest_path = string_build_path(backup_directory, source_udid, "Manifest.plist", NULL);
+-			if (stat(manifest_path, &st) != 0) {
++			if (stat(manifest_path, &st) != 0 && !iosbk_preserve_enabled) {
+ 				free(info_path);
+ 			}
+ 			plist_t manifest_plist = NULL;
+-			plist_read_from_file(manifest_path, &manifest_plist, NULL);
++			iosbk_read_plist(manifest_path, &manifest_plist, NULL);
+ 			if (!manifest_plist) {
+ 				idevice_free(device);
+ 				free(info_path);
+@@ -2202,7 +2245,7 @@
+ 		/* verify existing Info.plist */
+ 		if (info_path && (stat(info_path, &st) == 0) && cmd != CMD_CLOUD) {
+ 			PRINT_VERBOSE(1, "Reading Info.plist from backup.\n");
+-			plist_read_from_file(info_path, &info_plist, NULL);
++			iosbk_read_plist(info_path, &info_plist, NULL);
+ 
+ 			if (!info_plist) {
+ 				printf("Could not read Info.plist\n");
+@@ -2217,6 +2260,10 @@
+ 			}
+ 		}
+ 
++		if (iosbk_preserve_enabled && iosbk_preserve_error) {
++			cmd = CMD_LEAVE;
++			goto checkpoint;
++		}
+ 		if (cmd == CMD_BACKUP || cmd == CMD_RESTORE) {
+ 			do_post_notification(device, NP_SYNC_WILL_START);
+ 			afc_file_open(afc, "/com.apple.itunes.lock_sync", AFC_FOPEN_RW, &lockfile);
+@@ -2571,7 +2618,10 @@
+ 					goto files_out;
+ 				}
+ 
+-				if (!strcmp(dlmsg, "DLMessageDownloadFiles")) {
++				if (iosbk_preserve_enabled) mb2_set_overall_progress_from_message(message, dlmsg);
++				if (iosbk_preserve_dispatch(mobilebackup2, message, dlmsg, &file_count)) {
++					/* Preserve handlers own both the filesystem operation and its status. */
++				} else if (!strcmp(dlmsg, "DLMessageDownloadFiles")) {
+ 					/* device wants to download files from the computer */
+ 					mb2_set_overall_progress_from_message(message, dlmsg);
+ 					mb2_handle_send_files(mobilebackup2, message, backup_directory);
+@@ -2759,7 +2809,7 @@
+ 						uint64_t ec = 0;
+ 						plist_get_uint_val(nn, &ec);
+ 						error_code = (uint32_t)ec;
+-						if (error_code == 0) {
++						if (error_code == 0 && !iosbk_preserve_error) {
+ 							operation_ok = 1;
+ 							result_code = 0;
+ 						} else {
+@@ -2803,6 +2853,11 @@
+ 				}
+ 
+ files_out:
++				if (iosbk_preserve_enabled && iosbk_preserve_error) {
++					operation_ok = 0;
++					result_code = -1;
++					quit_flag = 1;
++				}
+ 				plist_free(message);
+ 				message = NULL;
+ 				free(dlmsg);
+@@ -2824,6 +2879,7 @@
+ 			plist_free(message);
+ 			free(dlmsg);
+ 
++			result_code = iosbk_preserve_result(result_code, &operation_ok);
+ 			progress_finish();
+ 
+ 			/* report operation status to user */
+@@ -2962,6 +3018,8 @@
+ 		source_udid = NULL;
+ 	}
+ 
++	result_code = iosbk_preserve_result(result_code, NULL);
++	iosbk_preserve_close();
+ 	return result_code;
+ }
+ 
+--- /dev/null
++++ b/tools/restore_preserve.h
+@@ -0,0 +1,653 @@
++/* Private restore-only host filesystem policy. The caller must supply an
++ * exclusively owned work COPY as backup_directory, never the original backup.
++ * Quarantine is unique inside that work parent (beside sourceUDID), hidden from
++ * protocol operations and NEVER auto-cleaned.
++ * Linux renameat2(RENAME_NOREPLACE) is required; there is no destructive fallback.
++ * No chmod/chown of existing objects, no unlink/rmdir/truncation in this branch.
++ */
++#include <fcntl.h>
++#include <limits.h>
++#ifdef __linux__
++#include <sys/syscall.h>
++#endif
++
++static int iosbk_preserve_enabled;
++static int iosbk_preserve_error;
++static char *iosbk_preserve_root;
++static int errno_to_device_error(int error);
++static void mb2_multi_status_add_file_error(plist_t, const char *, int, const char *);
++
++static int iosbk_preserve_fail(int error)
++{
++	if (!error) error = EIO;
++	if (!iosbk_preserve_error) {
++		iosbk_preserve_error = error;
++		fprintf(stderr, "IOSBACKUP_RESTORE_PRESERVE: %s (%d)\n", strerror(error), error);
++	}
++	errno = error;
++	return -1;
++}
++
++/* A device's later success message must never clear a local preserve failure. */
++static int iosbk_preserve_result(int result, int *operation_ok)
++{
++	if (iosbk_preserve_enabled && iosbk_preserve_error) {
++		if (operation_ok) *operation_ok = 0;
++		return -1;
++	}
++	return result;
++}
++
++static int iosbk_preserve_requested(int cmd)
++{
++	const char *value = getenv("IOSBACKUP_RESTORE_PRESERVE");
++	return cmd == CMD_RESTORE && value && !strcmp(value, "1");
++}
++
++#ifdef __linux__
++static int iosbk_preserve_root_fd = -1;
++static int iosbk_preserve_quarantine_fd = -1;
++static uint64_t iosbk_preserve_sequence;
++#define IOSBK_QUARANTINE_PREFIX ".iosbackup-preserve-"
++
++/* Reject absolute/device/Windows paths and ambiguous components BEFORE joining.
++ * Empty is allowed only by callers explicitly addressing the root for listing. */
++static int iosbk_preserve_valid(const char *path)
++{
++	if (!path || !*path || *path == '/' || strchr(path, '\\') || strchr(path, ':') || strlen(path) >= PATH_MAX)
++		return iosbk_preserve_fail(EINVAL);
++	/* Reserve the namespace for ALL runs, including interrupted older restores. */
++	if (!strncmp(path, IOSBK_QUARANTINE_PREFIX, strlen(IOSBK_QUARANTINE_PREFIX)))
++		return iosbk_preserve_fail(EACCES);
++	const char *p = path;
++	while (*p) {
++		const char *end = strchr(p, '/');
++		size_t n = end ? (size_t)(end-p) : strlen(p);
++		if (!n || n > NAME_MAX || (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.'))
++			return iosbk_preserve_fail(EINVAL);
++		if (!end) break;
++		p = end+1;
++		if (!*p) return iosbk_preserve_fail(EINVAL);
++	}
++	return 0;
++}
++
++static int iosbk_preserve_mkdirat(int fd, const char *name)
++{
++	mode_t mask = umask(0);
++	int ret = mkdirat(fd, name, 0755);
++	int error = errno;
++	umask(mask);
++	errno = error;
++	return ret;
++}
++
++/* Walk each component from an anchored directory, never following a symlink. */
++static int iosbk_preserve_parent_at(int root, const char *path, char **leaf, int create)
++{
++	if (iosbk_preserve_valid(path) < 0) return -1;
++	char *copy = strdup(path);
++	if (!copy) return iosbk_preserve_fail(ENOMEM);
++	int fd = dup(root);
++	char *p = copy, *slash;
++	while (fd >= 0 && (slash = strchr(p, '/'))) {
++		*slash = 0;
++		int next = openat(fd, p, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++		if (next < 0 && errno == ENOENT && create > 0) {
++			if (iosbk_preserve_mkdirat(fd, p) == 0 || errno == EEXIST)
++				next = openat(fd, p, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++		}
++		int error = errno;
++		close(fd);
++		fd = next;
++		errno = error;
++		p = slash+1;
++	}
++	int error = errno;
++	*leaf = fd < 0 ? NULL : strdup(p);
++	free(copy);
++	if (fd >= 0 && !*leaf) { close(fd); fd = -1; error = ENOMEM; }
++	if (fd < 0) {
++		if (create == -1 && error == ENOENT) errno = error;
++		else iosbk_preserve_fail(error);
++	}
++	return fd;
++}
++
++static int iosbk_preserve_init(const char *directory)
++{
++	/* Resolve the trusted CLI directory without accepting symlink components. */
++	char *absolute = NULL;
++	if (directory && *directory == '/') absolute = strdup(directory);
++	else {
++		char *cwd = getcwd(NULL, 0);
++		if (cwd) { absolute = string_build_path(cwd, directory, NULL); free(cwd); }
++	}
++	if (!absolute) return iosbk_preserve_fail(ENOMEM);
++	size_t n = strlen(absolute);
++	while (n > 1 && absolute[n-1] == '/') absolute[--n] = 0;
++	int slashfd = open("/", O_RDONLY|O_DIRECTORY|O_CLOEXEC);
++	char *leaf = NULL;
++	int parent = slashfd < 0 ? -1 : iosbk_preserve_parent_at(slashfd, absolute+1, &leaf, 0);
++	if (slashfd >= 0) close(slashfd);
++	if (parent < 0) { free(absolute); return iosbk_preserve_fail(errno); }
++	iosbk_preserve_root_fd = openat(parent, leaf, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	free(leaf);
++	if (iosbk_preserve_root_fd < 0) { int e=errno; close(parent); free(absolute); return iosbk_preserve_fail(e); }
++	close(parent);
++	parent = dup(iosbk_preserve_root_fd);
++	if (parent < 0) { free(absolute); return iosbk_preserve_fail(errno); }
++	struct timespec now;
++	if (clock_gettime(CLOCK_MONOTONIC, &now) < 0) { close(parent); free(absolute); return iosbk_preserve_fail(errno); }
++	char name[128];
++	unsigned int attempt;
++	int created = 0;
++	for (attempt = 0; attempt < 1024; attempt++) {
++		snprintf(name, sizeof(name), ".iosbackup-preserve-%ld-%lld-%ld-%u", (long)getpid(), (long long)now.tv_sec, now.tv_nsec, attempt);
++		if (iosbk_preserve_mkdirat(parent, name) == 0) { created = 1; break; }
++		if (errno != EEXIST) break;
++	}
++	/* Only open a directory WE just created, never reuse an existing one. */
++	if (!created) { int e=errno; close(parent); free(absolute); return iosbk_preserve_fail(e); }
++	struct stat st;
++	if (fstatat(parent, name, &st, AT_SYMLINK_NOFOLLOW) < 0 || !S_ISDIR(st.st_mode)) {
++		int e=errno ? errno : ENOTDIR; close(parent); free(absolute); return iosbk_preserve_fail(e);
++	}
++	iosbk_preserve_quarantine_fd = openat(parent, name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	close(parent);
++	if (iosbk_preserve_quarantine_fd < 0) { free(absolute); return iosbk_preserve_fail(errno); }
++	iosbk_preserve_root = absolute;
++	fprintf(stderr, "IOSBACKUP_RESTORE_PRESERVE: quarantine %s/%s\n", absolute, name);
++	return 0;
++}
++
++static void iosbk_preserve_close(void)
++{
++	if (iosbk_preserve_root_fd >= 0) close(iosbk_preserve_root_fd);
++	if (iosbk_preserve_quarantine_fd >= 0) close(iosbk_preserve_quarantine_fd);
++	iosbk_preserve_root_fd = iosbk_preserve_quarantine_fd = -1;
++	free(iosbk_preserve_root);
++	iosbk_preserve_root = NULL;
++}
++
++static int iosbk_preserve_rename(int from, const char *src, int to, const char *dst)
++{
++	/* RENAME_NOREPLACE: even a racing destination must never be overwritten. */
++	return syscall(SYS_renameat2, from, src, to, dst, 1U);
++}
++
++static int iosbk_preserve_save(int parent, const char *leaf)
++{
++	struct stat st;
++	if (fstatat(parent, leaf, &st, AT_SYMLINK_NOFOLLOW) < 0)
++		return errno == ENOENT ? 0 : iosbk_preserve_fail(errno);
++	if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)) return iosbk_preserve_fail(ELOOP);
++	char slot[32];
++	for (;;) {
++		if (++iosbk_preserve_sequence == 0) return iosbk_preserve_fail(EOVERFLOW);
++		snprintf(slot, sizeof(slot), "%020llu", (unsigned long long)iosbk_preserve_sequence);
++		if (iosbk_preserve_rename(parent, leaf, iosbk_preserve_quarantine_fd, slot) == 0) return 0;
++		if (errno != EEXIST) return iosbk_preserve_fail(errno);
++	}
++}
++
++static int iosbk_preserve_remove(const char *path)
++{
++	char *leaf = NULL;
++	/* Removing an already absent tree is idempotent, as in the upstream protocol. */
++	int parent = iosbk_preserve_parent_at(iosbk_preserve_root_fd, path, &leaf, -1);
++	if (parent < 0) return errno == ENOENT && !iosbk_preserve_error ? 0 : -1;
++	int ret = iosbk_preserve_save(parent, leaf);
++	close(parent); free(leaf);
++	return ret;
++}
++
++static int iosbk_preserve_open_read_at(int parent, const char *leaf)
++{
++	int fd = openat(parent, leaf, O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
++	if (fd < 0) return iosbk_preserve_fail(errno);
++	struct stat st;
++	if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
++		close(fd); return iosbk_preserve_fail(EINVAL);
++	}
++	return fd;
++}
++
++static int iosbk_preserve_open_read(const char *path)
++{
++	char *leaf = NULL;
++	int parent = iosbk_preserve_parent_at(iosbk_preserve_root_fd, path, &leaf, 0);
++	if (parent < 0) return -1;
++	int fd = iosbk_preserve_open_read_at(parent, leaf);
++	close(parent); free(leaf);
++	return fd;
++}
++
++static int iosbk_preserve_create_at(int parent, const char *leaf)
++{
++	if (iosbk_preserve_save(parent, leaf) < 0) return -1;
++	mode_t mask = umask(0);
++	int fd = openat(parent, leaf, O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC, 0755);
++	int error = errno;
++	umask(mask);
++	if (fd < 0) iosbk_preserve_fail(error);
++	return fd;
++}
++
++static int iosbk_preserve_open_write(const char *path)
++{
++	char *leaf = NULL;
++	int parent = iosbk_preserve_parent_at(iosbk_preserve_root_fd, path, &leaf, 0);
++	if (parent < 0) return -1;
++	int fd = iosbk_preserve_create_at(parent, leaf);
++	close(parent); free(leaf);
++	return fd;
++}
++
++static int iosbk_preserve_overlap(const char *src, const char *dst)
++{
++	size_t a = strlen(src), b = strlen(dst);
++	return !strcmp(src, dst) || (a < b && !strncmp(src,dst,a) && dst[a]=='/') || (b < a && !strncmp(src,dst,b) && src[b]=='/');
++}
++
++static int iosbk_preserve_move(const char *src, const char *dst)
++{
++	if (iosbk_preserve_valid(src) < 0 || iosbk_preserve_valid(dst) < 0) return -1;
++	if (iosbk_preserve_overlap(src, dst)) return iosbk_preserve_fail(EINVAL);
++	char *a = NULL, *b = NULL;
++	int from = iosbk_preserve_parent_at(iosbk_preserve_root_fd, src, &a, 0);
++	int to = from < 0 ? -1 : iosbk_preserve_parent_at(iosbk_preserve_root_fd, dst, &b, 0);
++	int ret = -1;
++	struct stat st;
++	if (to >= 0) {
++		if (fstatat(from, a, &st, AT_SYMLINK_NOFOLLOW) < 0) iosbk_preserve_fail(errno);
++		else if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)) iosbk_preserve_fail(ELOOP);
++		else if (iosbk_preserve_save(to, b) == 0) {
++			ret = iosbk_preserve_rename(from, a, to, b);
++			if (ret < 0) iosbk_preserve_fail(errno);
++		}
++	}
++	if (from >= 0) close(from);
++	if (to >= 0) close(to);
++	free(a); free(b);
++	return ret;
++}
++
++static int iosbk_preserve_write(int fd, const void *buffer, size_t length)
++{
++	const char *p = buffer;
++	while (length) {
++		ssize_t n = write(fd, p, length);
++		if (n < 0 && errno == EINTR) continue;
++		if (n <= 0) return iosbk_preserve_fail(n < 0 ? errno : EIO);
++		p += n; length -= n;
++	}
++	return 0;
++}
++
++static int iosbk_preserve_finish(int fd)
++{
++	int ret = fsync(fd), error = errno;
++	if (close(fd) < 0 && ret == 0) { ret = -1; error = errno; }
++	return ret < 0 ? iosbk_preserve_fail(error) : 0;
++}
++
++static int iosbk_preserve_copy_at(int from, const char *a, int to, const char *b, unsigned depth)
++{
++	struct stat st;
++	if (depth > 128) return iosbk_preserve_fail(ELOOP);
++	if (fstatat(from, a, &st, AT_SYMLINK_NOFOLLOW) < 0) return iosbk_preserve_fail(errno);
++	if (S_ISREG(st.st_mode)) {
++		int in = iosbk_preserve_open_read_at(from, a);
++		if (in < 0) return -1;
++		int out = iosbk_preserve_create_at(to, b);
++		if (out < 0) { close(in); return -1; }
++		char buf[32768];
++		ssize_t n;
++		int ret = 0;
++		while ((n = read(in, buf, sizeof(buf))) != 0) {
++			if (n < 0 && errno == EINTR) continue;
++			if (n < 0) { ret = iosbk_preserve_fail(errno); break; }
++			if (iosbk_preserve_write(out, buf, n) < 0) { ret = -1; break; }
++		}
++		close(in);
++		if (iosbk_preserve_finish(out) < 0) ret = -1;
++		return ret;
++	}
++	if (!S_ISDIR(st.st_mode)) return iosbk_preserve_fail(ELOOP);
++	int in = openat(from, a, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	if (in < 0) return iosbk_preserve_fail(errno);
++	DIR *dir = fdopendir(in);
++	if (!dir) { close(in); return iosbk_preserve_fail(errno); }
++	int ret = -1;
++	/* Merge into real existing directories without moving them or changing modes. */
++	int out = openat(to, b, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	if (out < 0 && errno == ENOENT) {
++		if (iosbk_preserve_mkdirat(to, b) == 0 || errno == EEXIST)
++			out = openat(to, b, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	}
++	if (out < 0) { iosbk_preserve_fail(errno); goto done; }
++	ret = 0;
++	for (;;) {
++		errno = 0;
++		struct dirent *entry = readdir(dir);
++		if (!entry) { if (errno) ret = iosbk_preserve_fail(errno); break; }
++		if (!strcmp(entry->d_name,".") || !strcmp(entry->d_name,"..")) continue;
++		if (iosbk_preserve_copy_at(in, entry->d_name, out, entry->d_name, depth+1) < 0) { ret=-1; break; }
++	}
++ done:
++	if (out >= 0) close(out);
++	closedir(dir);
++	return ret;
++}
++
++static int iosbk_preserve_copy(const char *src, const char *dst)
++{
++	if (iosbk_preserve_valid(src) < 0 || iosbk_preserve_valid(dst) < 0) return -1;
++	if (iosbk_preserve_overlap(src, dst)) return iosbk_preserve_fail(EINVAL);
++	char *a = NULL, *b = NULL;
++	int from = iosbk_preserve_parent_at(iosbk_preserve_root_fd, src, &a, 0);
++	int to = -1;
++	struct stat st;
++	if (from >= 0) {
++		if (fstatat(from, a, &st, AT_SYMLINK_NOFOLLOW) < 0) iosbk_preserve_fail(errno);
++		else if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) iosbk_preserve_fail(ELOOP);
++		/* Only directory copies create ancestors, matching upstream mkdir_with_parents. */
++		else to = iosbk_preserve_parent_at(iosbk_preserve_root_fd, dst, &b, S_ISDIR(st.st_mode));
++	}
++	int ret = to < 0 ? -1 : iosbk_preserve_copy_at(from, a, to, b, 0);
++	if (from >= 0) close(from);
++	if (to >= 0) close(to);
++	free(a); free(b);
++	return ret;
++}
++
++static int iosbk_preserve_directory(const char *path, int create)
++{
++	if (path && !*path && !create) {
++		int fd = dup(iosbk_preserve_root_fd);
++		return fd < 0 ? iosbk_preserve_fail(errno) : fd;
++	}
++	char *leaf = NULL;
++	int parent = iosbk_preserve_parent_at(iosbk_preserve_root_fd, path, &leaf, create);
++	if (parent < 0) return -1;
++	int fd = openat(parent, leaf, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	if (fd < 0 && errno == ENOENT && create) {
++		if (iosbk_preserve_mkdirat(parent, leaf) == 0 || errno == EEXIST)
++			fd = openat(parent, leaf, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
++	}
++	int error = errno;
++	close(parent); free(leaf);
++	if (fd < 0) iosbk_preserve_fail(error);
++	return fd;
++}
++
++static const char *iosbk_preserve_relative(const char *absolute)
++{
++	size_t n = iosbk_preserve_root ? strlen(iosbk_preserve_root) : 0;
++	if (!n || !absolute || strncmp(absolute, iosbk_preserve_root, n) || absolute[n] != '/') {
++		iosbk_preserve_fail(EINVAL); return NULL;
++	}
++	return absolute+n+1;
++}
++
++static plist_err_t iosbk_read_plist(const char *path, plist_t *plist, plist_format_t *format)
++{
++	if (!iosbk_preserve_enabled) return plist_read_from_file(path, plist, format);
++	const char *relative = iosbk_preserve_relative(path);
++	int fd = relative ? iosbk_preserve_open_read(relative) : -1;
++	if (fd < 0) return PLIST_ERR_IO;
++	struct stat st;
++	if (fstat(fd, &st) < 0 || st.st_size <= 0 || st.st_size > UINT32_MAX) {
++		close(fd); iosbk_preserve_fail(EINVAL); return PLIST_ERR_IO;
++	}
++	char *data = malloc(st.st_size);
++	if (!data) { close(fd); iosbk_preserve_fail(ENOMEM); return PLIST_ERR_NO_MEM; }
++	size_t done = 0;
++	while (done < (size_t)st.st_size) {
++		ssize_t n = read(fd, data+done, st.st_size-done);
++		if (n < 0 && errno == EINTR) continue;
++		if (n <= 0) { close(fd); free(data); iosbk_preserve_fail(EIO); return PLIST_ERR_IO; }
++		done += n;
++	}
++	close(fd);
++	plist_err_t ret = plist_from_memory(data, done, plist, format);
++	free(data);
++	if (ret != PLIST_ERR_SUCCESS) iosbk_preserve_fail(EINVAL);
++	return ret;
++}
++
++static int iosbk_preserve_status(mobilebackup2_client_t client, plist_t response)
++{
++	int error = iosbk_preserve_error;
++	mobilebackup2_error_t ret = mobilebackup2_send_status_response(client, error ? errno_to_device_error(error) : 0, error ? strerror(error) : NULL, response);
++	if (ret != MOBILEBACKUP2_E_SUCCESS) return iosbk_preserve_fail(EIO);
++	return error ? -1 : 0;
++}
++
++static int iosbk_preserve_empty_status(mobilebackup2_client_t client)
++{
++	plist_t empty = plist_new_dict();
++	int ret = iosbk_preserve_status(client, empty);
++	plist_free(empty);
++	return ret;
++}
++
++static const char *iosbk_preserve_string(plist_t node)
++{
++	uint64_t length = 0;
++	const char *path = plist_get_node_type(node) == PLIST_STRING ? plist_get_string_ptr(node, &length) : NULL;
++	if (!path || length != strlen(path)) { iosbk_preserve_fail(EINVAL); return NULL; }
++	return path;
++}
++
++static int iosbk_preserve_receive(mobilebackup2_client_t client, void *buffer, uint32_t length)
++{
++	char *p = buffer;
++	while (length && !quit_flag) {
++		uint32_t n = 0;
++		mobilebackup2_error_t ret = iosbk_receive_raw(client, p, length, &n);
++		if (ret != MOBILEBACKUP2_E_SUCCESS || !n || n > length) return iosbk_preserve_fail(EIO);
++		p += n; length -= n;
++	}
++	return length ? iosbk_preserve_fail(EINTR) : 0;
++}
++
++static int iosbk_preserve_filename(mobilebackup2_client_t client, char **name)
++{
++	uint32_t length;
++	*name = NULL;
++	if (iosbk_preserve_receive(client, &length, 4) < 0) return -1;
++	length = be32toh(length);
++	if (!length) return 0;
++	if (length > 4096) return iosbk_preserve_fail(EINVAL);
++	char *p = malloc(length+1);
++	if (!p) return iosbk_preserve_fail(ENOMEM);
++	if (iosbk_preserve_receive(client,p,length) < 0) { free(p); return -1; }
++	if (memchr(p,0,length)) { free(p); return iosbk_preserve_fail(EINVAL); }
++	p[length] = 0; *name = p;
++	return 1;
++}
++
++static int iosbk_preserve_upload(mobilebackup2_client_t client)
++{
++	int count = 0;
++	for (;;) {
++		char *device_name = NULL, *name = NULL;
++		int ret = iosbk_preserve_filename(client, &device_name);
++		free(device_name); /* Device display path is NOT a host path. */
++		if (ret <= 0) break;
++		if (iosbk_preserve_filename(client, &name) != 1) { free(name); iosbk_preserve_fail(EINVAL); break; }
++		int fd = iosbk_preserve_error ? -1 : iosbk_preserve_open_write(name);
++		free(name);
++		int had_data = 0, complete = 0;
++		for (;;) {
++			uint32_t length;
++			unsigned char code;
++			if (iosbk_preserve_receive(client, &length, 4) < 0) break;
++			length = be32toh(length);
++			if (!length || iosbk_preserve_receive(client, &code, 1) < 0) { iosbk_preserve_fail(EIO); break; }
++			length--;
++			if (code != CODE_FILE_DATA && code != CODE_SUCCESS && code != CODE_ERROR_REMOTE) { iosbk_preserve_fail(EIO); break; }
++			char buf[32768];
++			while (length) {
++				uint32_t n = length > sizeof(buf) ? sizeof(buf) : length;
++				if (iosbk_preserve_receive(client, buf, n) < 0) goto upload_file_done;
++				if (code == CODE_FILE_DATA && fd >= 0 && !iosbk_preserve_error) iosbk_preserve_write(fd, buf, n);
++				length -= n;
++			}
++			if (code == CODE_FILE_DATA) { had_data = 1; continue; }
++			/* Upstream sends ERROR_REMOTE as the end marker after file data. */
++			if (code == CODE_ERROR_REMOTE && !had_data) iosbk_preserve_fail(EIO);
++			complete = 1;
++			break;
++		}
++ upload_file_done:
++		/* Leave partial newly-created files in place; NEVER clean up by deletion. */
++		if (fd >= 0 && iosbk_preserve_finish(fd) == 0 && complete && !iosbk_preserve_error) count++;
++		if (!complete) break;
++		/* On a local failure drain the remaining upload before returning status. */
++	}
++	iosbk_preserve_empty_status(client);
++	return count;
++}
++
++static int iosbk_preserve_send(mobilebackup2_client_t client, const void *buffer, uint32_t length)
++{
++	uint32_t n = 0;
++	if (iosbk_send_raw(client, buffer, length, &n) != MOBILEBACKUP2_E_SUCCESS || n != length) return iosbk_preserve_fail(EIO);
++	return 0;
++}
++
++static void iosbk_preserve_download(mobilebackup2_client_t client, plist_t files)
++{
++	plist_t errors = plist_new_dict();
++	if (plist_get_node_type(files) != PLIST_ARRAY) iosbk_preserve_fail(EINVAL);
++	for (uint32_t i=0; !iosbk_preserve_error && i<plist_array_get_size(files); i++) {
++		const char *path = iosbk_preserve_string(plist_array_get_item(files,i));
++		if (!path) { iosbk_preserve_fail(EINVAL); break; }
++		uint32_t length = strlen(path), be = htobe32(length);
++		if (iosbk_preserve_send(client,&be,4) < 0 || iosbk_preserve_send(client,path,length) < 0) break;
++		int fd = iosbk_preserve_open_read(path);
++		if (fd >= 0) {
++			char buf[32768];
++			ssize_t n;
++			while ((n = read(fd,buf,sizeof(buf))) != 0) {
++				if (n < 0 && errno == EINTR) continue;
++				if (n < 0) { iosbk_preserve_fail(errno); break; }
++				be = htobe32(n+1);
++				unsigned char code = CODE_FILE_DATA;
++				if (iosbk_preserve_send(client,&be,4) < 0 || iosbk_preserve_send(client,&code,1) < 0 || iosbk_preserve_send(client,buf,n) < 0) break;
++				iosbk_transfer_add(0, (uint32_t)n, 0, 0);
++			}
++			close(fd);
++			if (!iosbk_preserve_error) iosbk_transfer_add(0, 0, 0, 1);
++		}
++		const char *desc = iosbk_preserve_error ? strerror(iosbk_preserve_error) : "";
++		length = strlen(desc);
++		be = htobe32(length+1);
++		unsigned char code = iosbk_preserve_error ? CODE_ERROR_LOCAL : CODE_SUCCESS;
++		iosbk_preserve_send(client,&be,4);
++		iosbk_preserve_send(client,&code,1);
++		if (length) iosbk_preserve_send(client,desc,length);
++		if (iosbk_preserve_error) mb2_multi_status_add_file_error(errors,path,errno_to_device_error(iosbk_preserve_error),desc);
++	}
++	uint32_t zero = 0;
++	iosbk_preserve_send(client,&zero,4);
++	if (iosbk_preserve_error) {
++		if (mobilebackup2_send_status_response(client,-13,"Multi status",errors) != MOBILEBACKUP2_E_SUCCESS) iosbk_preserve_fail(EIO);
++	} else iosbk_preserve_status(client,errors);
++	plist_free(errors);
++}
++
++static void iosbk_preserve_list(mobilebackup2_client_t client, const char *path)
++{
++	plist_t list = plist_new_dict();
++	int fd = iosbk_preserve_directory(path,0);
++	if (fd < 0) iosbk_preserve_fail(errno);
++	DIR *dir = fd < 0 ? NULL : fdopendir(fd);
++	if (fd >= 0 && !dir) { iosbk_preserve_fail(errno); close(fd); }
++	if (dir) {
++		for (;;) {
++			errno = 0;
++			struct dirent *ent = readdir(dir);
++			if (!ent) { if (errno) iosbk_preserve_fail(errno); break; }
++			if (!strcmp(ent->d_name,".") || !strcmp(ent->d_name,"..")) continue;
++			if (path && !*path && !strncmp(ent->d_name,IOSBK_QUARANTINE_PREFIX,strlen(IOSBK_QUARANTINE_PREFIX))) continue;
++			struct stat st;
++			if (fstatat(fd,ent->d_name,&st,AT_SYMLINK_NOFOLLOW) < 0) { iosbk_preserve_fail(errno); break; }
++			if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) { iosbk_preserve_fail(ELOOP); break; }
++			plist_t item = plist_new_dict();
++			plist_dict_set_item(item,"DLFileType",plist_new_string(S_ISDIR(st.st_mode)?"DLFileTypeDirectory":"DLFileTypeRegular"));
++			plist_dict_set_item(item,"DLFileSize",plist_new_uint(st.st_size));
++#ifdef HAVE_PLIST_UNIX_DATE
++			plist_dict_set_item(item,"DLFileModificationDate",plist_new_unix_date(st.st_mtime));
++#else
++			plist_dict_set_item(item,"DLFileModificationDate",plist_new_date(st.st_mtime-MAC_EPOCH,0));
++#endif
++			plist_dict_set_item(list,ent->d_name,item);
++		}
++		closedir(dir);
++	}
++	iosbk_preserve_status(client,list);
++	plist_free(list);
++}
++
++/* All device-supplied host paths enter here as RELATIVE protocol strings.
++ * Return 0 only for non-filesystem protocol messages handled by upstream. */
++static int iosbk_preserve_dispatch(mobilebackup2_client_t client, plist_t message, const char *id, int *count)
++{
++	if (!iosbk_preserve_enabled) return 0;
++	if (!strcmp(id,"DLMessageGetFreeDiskSpace") || !strcmp(id,"DLMessageProcessMessage") || !strcmp(id,"DLMessageDisconnect")) return 0;
++	plist_t arg = plist_array_get_item(message,1);
++	if (!strcmp(id,"DLMessageUploadFiles")) {
++		*count += iosbk_preserve_upload(client); return 1;
++	}
++	if (!strcmp(id,"DLMessageDownloadFiles")) {
++		iosbk_preserve_download(client,arg); return 1;
++	}
++	const char *path = plist_get_node_type(arg)==PLIST_STRING ? iosbk_preserve_string(arg) : NULL;
++	if (!strcmp(id,"DLContentsOfDirectory")) {
++		iosbk_preserve_list(client,path); return 1;
++	}
++	if (!strcmp(id,"DLMessageCreateDirectory")) {
++		int fd = iosbk_preserve_directory(path,1);
++		if (fd >= 0) close(fd);
++	} else if (!strcmp(id,"DLMessageRemoveFiles") || !strcmp(id,"DLMessageRemoveItems")) {
++		if (plist_get_node_type(arg) != PLIST_ARRAY) iosbk_preserve_fail(EINVAL);
++		for (uint32_t i=0; !iosbk_preserve_error && i<plist_array_get_size(arg); i++) {
++			plist_t node = plist_array_get_item(arg,i);
++			if (plist_get_node_type(node)!=PLIST_STRING) { iosbk_preserve_fail(EINVAL); break; }
++			iosbk_preserve_remove(iosbk_preserve_string(node));
++		}
++	} else if (!strcmp(id,"DLMessageMoveFiles") || !strcmp(id,"DLMessageMoveItems")) {
++		if (plist_get_node_type(arg) != PLIST_DICT) iosbk_preserve_fail(EINVAL);
++		plist_dict_iter iter = NULL;
++		if (!iosbk_preserve_error) plist_dict_new_iter(arg,&iter);
++		if (!iter) iosbk_preserve_fail(ENOMEM);
++		while (iter && !iosbk_preserve_error) {
++			char *key = NULL; plist_t value = NULL;
++			plist_dict_next_item(arg,iter,&key,&value);
++			if (!key) break;
++			if (plist_get_node_type(value)!=PLIST_STRING) iosbk_preserve_fail(EINVAL);
++			else iosbk_preserve_move(key,iosbk_preserve_string(value));
++			free(key);
++		}
++		free(iter);
++	} else if (!strcmp(id,"DLMessageCopyItem")) {
++		plist_t dst = plist_array_get_item(message,2);
++		if (!path || plist_get_node_type(dst)!=PLIST_STRING) iosbk_preserve_fail(EINVAL);
++		else iosbk_preserve_copy(path,iosbk_preserve_string(dst));
++	} else iosbk_preserve_fail(ENOTSUP);
++	if (!strcmp(id,"DLMessageCreateDirectory")) iosbk_preserve_status(client,NULL);
++	else iosbk_preserve_empty_status(client);
++	return 1;
++}
++#else
++/* This private capability is advertised only by the Linux build. */
++static int iosbk_preserve_init(const char *directory) { (void)directory; return iosbk_preserve_fail(ENOTSUP); }
++static void iosbk_preserve_close(void) { }
++#define iosbk_read_plist plist_read_from_file
++static int iosbk_preserve_dispatch(mobilebackup2_client_t c, plist_t m, const char *i, int *n)
++{ (void)c; (void)m; (void)i; (void)n; return 0; }
++#endif
