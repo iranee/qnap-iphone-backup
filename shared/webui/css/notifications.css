@@ -1,0 +1,131 @@
+/* Layout, palette, typography and native controls come from app.css. */
+.notifications-page :is(input,select,textarea){font:inherit;color:inherit}
+.notifications-page a{color:var(--bl);text-decoration:none}
+.notifications-page button:disabled{opacity:.5;cursor:not-allowed}
+.notifications-page :focus-visible{outline:2px solid var(--bl);outline-offset:2px}
+.notifications-page .gp :focus-visible{outline-offset:-2px}
+.notifications-page .hidden,.notifications-page [hidden]{display:none!important}
+.notifications-page .ui-icon{width:20px;height:20px;display:inline-block;flex:none;vertical-align:-4px;overflow:visible;color:inherit}
+/* Keep real links while using the main application's tab/sidebar geometry. */
+.notifications-page .tb a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--t2);height:50px;min-width:0;text-align:center}
+.notifications-page .tb a>span{max-width:100%;line-height:1.15;overflow-wrap:anywhere}
+.notifications-page .tb .ui-icon{width:26px;height:26px}
+#sc.notifications-page.dk .tb{overflow-y:auto}
+#sc.notifications-page.dk .tb a{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;height:40px;padding:0 12px;border-radius:10px;font-size:15px;color:var(--tx);text-align:left}
+#sc.notifications-page.dk .tb .ui-icon{width:22px;height:22px}
+#sc.notifications-page.dk .tb a:hover{background:var(--hv)}
+/* Equal side tracks reserve the full back label at normal phone widths. */
+.notifications-page .nb{display:grid;grid-template-columns:minmax(min(92px,40%),1fr) minmax(0,1.2fr) minmax(min(92px,40%),1fr);gap:8px}
+.notifications-page .nb .l,.notifications-page .nb .r{min-width:0}
+.notifications-page .nb .r{grid-column:3;padding-right:0}
+.notifications-page .nb .nt{position:static;transform:none;min-width:0;max-width:100%;text-align:center;font-weight:600}
+.notifications-page .bb{gap:4px;min-width:44px;max-width:100%}
+.notifications-page .bb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* app.css owns the 44px/52px bars; reserve another 12px before the heading. */
+.notifications-page .bd{min-height:0;min-width:0;padding-top:calc(44px + var(--st) + 12px);overscroll-behavior:contain;scroll-padding-top:calc(44px + var(--st) + 12px)}
+#sc.notifications-page.dk .nb{padding-inline:24px}
+#sc.notifications-page.dk .nb .r{padding-right:0}
+#sc.notifications-page.dk .bd{padding-top:calc(52px + 12px);scroll-padding-top:calc(52px + 12px)}
+.notifications-page .content-column{max-width:780px;min-width:0;margin:0 auto}
+.notifications-page .page-heading{display:flex;align-items:flex-start;gap:0 12px;flex-wrap:wrap;margin-bottom:12px}
+.notifications-page .page-heading h1{flex:1 1 auto;min-width:0;margin-bottom:8px;overflow-wrap:anywhere}
+.notifications-page .page-heading .section-description{order:1;flex-basis:100%;margin:0 4px}
+/* The slot remains even when both messages are hidden; neither can add a row. */
+.notifications-page .notification-status{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:22px;height:22px;min-height:22px;margin:0 4px 16px;font-size:13px;line-height:22px;color:var(--t2)}
+.notifications-page .notification-status>:is(.dirty-hint,#notifStatus){grid-area:1/1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notifications-page #notifStatus.is-error{color:var(--rd);cursor:help}
+/* Full errors stay available to assistive technology, keyboard and touch focus. */
+.notifications-page .status-detail{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:6;visibility:hidden;padding:10px 12px;border:1px solid var(--sep);border-radius:8px;background:var(--card);color:var(--tx);line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.notifications-page #notifStatus:is(:hover,:focus)+.status-detail{visibility:visible}
+.notifications-page .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;max-width:100%;padding:10px 12px;border-radius:8px;line-height:1.4;text-align:center;white-space:nowrap}
+.notifications-page .button>span,.notifications-page .bt>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notifications-page .text-button{color:var(--bl)}
+.notifications-page .text-button:hover{background:var(--hv)}
+.notifications-page .danger-button{color:var(--rd)}
+.notifications-page .icon-button{width:44px;padding:10px;flex:none}
+.notifications-page .dirty-hint{font-size:13px;color:var(--t2)}
+.notifications-page .save-dirty{font-weight:700}
+.notifications-page #notifSettings{border:0;margin:0;padding:0;min-width:0}
+.notifications-page .gp{min-width:0}
+.notifications-page .settings-section{margin-top:24px}
+.notifications-page .section-title{margin:0 16px 8px;color:var(--t2);font-size:13px;font-weight:400;line-height:1.4}
+.notifications-page .section-description{margin:0 16px 12px;color:var(--t2);font-size:13px;line-height:1.5;overflow-wrap:anywhere;max-width:76ch}
+.notifications-page .row-title{display:block;font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.notifications-page .field-help{display:block;margin:5px 0 0;color:var(--t2);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.notifications-page .iphonebackup-in{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:10px;background:var(--fl);color:var(--tx);font-size:16px;line-height:1.45}
+.notifications-page .iphonebackup-in::placeholder{color:var(--t2);opacity:1}
+.notifications-page textarea.iphonebackup-in{resize:vertical;min-height:104px}
+.notifications-page .field-label{display:block;margin-bottom:6px;color:var(--t2);font-size:13px;font-weight:500}
+.notifications-page .channel-group+.channel-group{margin-top:8px}
+.notifications-page .channel-summary,.notifications-page .templates-summary{display:flex;align-items:center;gap:12px;padding:11px 14px;list-style:none;cursor:pointer}
+.notifications-page summary::-webkit-details-marker{display:none}
+.notifications-page .channel-summary::after,.notifications-page .templates-summary::after{content:'';width:7px;height:7px;border-right:2px solid var(--t2);border-bottom:2px solid var(--t2);transform:rotate(-45deg);flex:none;margin:0 3px;opacity:.6}
+.notifications-page details[open]>.channel-summary::after,.notifications-page details[open]>.templates-summary::after{transform:rotate(45deg)}
+.notifications-page .channel-icon{background:var(--bl)}
+.notifications-page .channel-icon--email{background:var(--rd)}
+.notifications-page .channel-icon--wecom{background:var(--gr)}
+.notifications-page .channel-icon--webhook{background:var(--t2)}
+.notifications-page .channel-icon .ui-icon{width:18px;height:18px}
+.notifications-page .channel-copy{flex:1;min-width:0}
+.notifications-page .channel-description{margin-top:2px}
+.notifications-page .channel-add{flex:none;padding:8px;min-width:44px}
+.notifications-page .channel-entry{padding:16px;border-top:.5px solid var(--sep)}
+.notifications-page .entry-header{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
+.notifications-page .entry-title{font-size:16px;font-weight:500;min-width:0;overflow-wrap:anywhere}
+.notifications-page .entry-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.notifications-page .entry-actions .text-button{font-size:13px;padding:8px}
+.notifications-page .channel-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.notifications-page .channel-field{min-width:0}
+.notifications-page .channel-empty{padding:16px;border-top:.5px solid var(--sep);color:var(--t2);font-size:13px}
+.notifications-page #rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;padding:0 14px}
+.notifications-page .rule-row{min-width:0;padding:14px 0;border-bottom:.5px solid var(--sep)}
+.notifications-page .rule-title{display:flex;align-items:flex-start;gap:6px;min-width:0;margin-bottom:4px;font-size:14px;font-weight:500;line-height:1.4}
+.notifications-page .rule-title>span{min-width:0;overflow-wrap:anywhere}
+.notifications-page .rule-title .ui-icon{color:var(--t2);width:16px;height:16px;margin-top:2px}
+.notifications-page .rule-chips{display:flex;flex-direction:column;gap:0;min-width:0}
+.notifications-page .rule-chip{display:flex;align-items:center;gap:7px;min-height:44px;min-width:0;width:100%;max-width:100%;border-radius:4px;padding:6px 0;background:transparent;color:var(--tx);font-size:13px;line-height:1.4;text-align:left}
+.notifications-page .rule-chip:hover{background:var(--hv)}
+.notifications-page .rule-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notifications-page .rule-check{display:grid;place-items:center;flex:none;width:16px;height:16px;border:1px solid var(--t2);border-radius:4px}
+.notifications-page .rule-check .ui-icon{visibility:hidden;width:12px;height:12px}
+.notifications-page .rule-chip[aria-pressed=true] .rule-check{border-color:var(--bl);background:var(--bl);color:#fff}
+.notifications-page .rule-chip[aria-pressed=true] .rule-check .ui-icon{visibility:visible}
+.notifications-page .rule-chip.channel-paused{color:var(--t2)}
+.notifications-page .rule-chip.channel-paused .rule-check{border-style:dashed}
+.notifications-page .rule-empty{color:var(--t2);font-size:13px;overflow-wrap:anywhere}
+@media(min-width:1000px){.notifications-page #rules{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:299px){.notifications-page #rules{grid-template-columns:minmax(0,1fr)}}
+/* The last grid row sits on the card edge and needs no divider. */
+@media(min-width:300px) and (max-width:999px){.notifications-page .rule-row:nth-child(2n+1):nth-last-child(-n+2),.notifications-page .rule-row:nth-child(2n+1):nth-last-child(-n+2)~.rule-row{border-bottom:0}}
+@media(min-width:1000px){.notifications-page .rule-row:nth-child(3n+1):nth-last-child(-n+3),.notifications-page .rule-row:nth-child(3n+1):nth-last-child(-n+3)~.rule-row{border-bottom:0}}
+@media(max-width:299px){.notifications-page .rule-row:last-child{border-bottom:0}}
+.notifications-page .templates-group{margin-top:24px}
+.notifications-page .templates-summary>span{flex:1;min-width:0}
+.notifications-page .template-variables{display:flex;flex-wrap:wrap;gap:6px 12px;max-height:112px;overflow:auto;overscroll-behavior:contain;padding:14px 16px;border-top:.5px solid var(--sep);color:var(--t2);font-size:12px}
+.notifications-page .template-variables code{max-width:100%;overflow-wrap:anywhere}
+.notifications-page .template-row{padding:16px;border-top:.5px solid var(--sep)}
+.notifications-page .template-row .field-label{color:var(--tx);font-size:16px;margin-bottom:10px}
+.notifications-page .test-group{padding:16px}
+.notifications-page .test-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.notifications-page .test-actions .iphonebackup-in{flex:1 1 160px}
+#sc.notifications-page .bd .test-actions .bt{flex:none;width:auto;height:44px;margin-left:auto;padding:0 14px;border-radius:10px;font-size:15px}
+.notifications-page .test-group .field-help{margin-top:12px}
+.notifications-page #notifTestHint{height:22px;min-height:22px;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Explicit rows also reserve the bottom dirty slot when its text is hidden. */
+.notifications-page .bottom-actions{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:22px 50px;align-items:center;gap:12px;padding-top:24px}
+.notifications-page .bottom-actions .dirty-hint{grid-row:1;min-width:0;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.notifications-page .bottom-actions .bt{grid-row:2;margin:0}
+#sc.notifications-page .bd .bt{display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:14px;font-size:17px;padding:0 16px}
+#sc.notifications-page #toast{top:auto;bottom:16px;max-width:calc(100% - 32px);width:max-content;transform:translateX(-50%);white-space:normal;overflow-wrap:anywhere;pointer-events:none}
+.notifications-page #toastIcon{color:var(--gr)}
+.notifications-page #toast.is-error #toastIcon{color:var(--rd)}
+@media(prefers-reduced-motion:reduce){.notifications-page *,.notifications-page *::after{transition:none!important;animation:none!important}}
+.notifications-page :is(input:not([type=checkbox]):not([type=radio]),textarea,select):focus-visible{outline:none}
+/* Inner page of the main app: the wrapper sits inside .bd, so the #sc page-level rules above do not reach it. */
+.notif-view .notif-intro{margin:-6px 4px 4px;font-size:15px}
+.notif-view .notification-status{margin:0 4px 8px}
+.notif-view .bt{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 16px}
+#sc .notif-view .test-actions .bt{flex:none;width:auto;height:44px;margin:0 0 0 auto;padding:0 14px;border-radius:10px;font-size:15px}
+.notif-view .notif-reload{display:flex;margin:8px auto 0}
+.nb .notif-nav-save:disabled{opacity:.4}
+.nb .notif-nav-save.save-dirty{font-weight:600}
