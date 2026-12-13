@@ -1,0 +1,44 @@
+# 构建产物
+/build/
+/x86_64/bin/
+/x86_64/tools/
+*.qpkg
+*.test
+*.o
+*.a
+*.la
+*.lo
+/source/native/relink/
+
+# 构建前由 tools/fetch-upstream.py 取回或复制的文件
+/source/iphonebackup/internal/app/webui/
+/shared/webui/js/vendor/libheif-1.23.5/libheif-bundle.js
+
+# 需要自己获取的依赖和构建环境（见 docs/BUILD.md）
+/toolchain/
+/source/qdk-2.5.3/*
+!/source/qdk-2.5.3/source.json
+/source/native/archives/
+/source/native/alpine/
+/source/native/cargo-vendor.tar.gz
+/source/native/heic-decoder/archives/
+/source/iphonebackup/third_party/native-sources/*.tar.gz
+/x86_64/etc/ca-certificates.crt
+
+# 构建日志、测试输出和本地记录
+/verification/
+/experimental/
+/source/iphonebackup/verification/
+*.log
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 编辑器和系统文件
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
