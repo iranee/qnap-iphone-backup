@@ -1,0 +1,34 @@
+/* Scoped to workflow content; existing next sheets and theme stay unchanged. */
+.shp.workflow-sheet{display:flex;flex-direction:column;overflow:hidden;padding:8px 0 0;max-height:88%;max-height:88dvh}
+.workflow-sheet>.gr{flex:none}
+.workflow-head{flex:none;min-width:0;padding:0 16px 12px}
+.workflow-sheet .workflow-head h3{margin:0;font-size:19px;text-align:left;overflow-wrap:anywhere}
+.workflow-head p{margin:4px 0 0;text-align:left;color:var(--t2);overflow-wrap:anywhere;font-size:13px}
+.workflow-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 12px;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch}
+.workflow-body p{margin:0 0 10px;font-size:14px;line-height:1.6;text-align:start;overflow-wrap:anywhere}
+.workflow-body>:last-child{margin-bottom:0}
+.workflow-body .rw{align-items:flex-start}
+.workflow-mode{display:flex;flex-direction:column;gap:8px;margin:12px 0;font-size:14px;text-align:start}
+.workflow-mode select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--fl);border-radius:10px;background:var(--bg);color:inherit;font:inherit}
+.workflow-mode select:focus-visible{outline:none}
+.workflow-mode select:disabled{opacity:.5}
+.workflow-body .rv{max-width:60%;white-space:normal;overflow-wrap:anywhere;text-align:end}
+.workflow-footer{flex:none;padding:12px 16px;background:var(--bg);border-top:1px solid var(--fl);display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.workflow-sheet .workflow-footer .bt{flex:0 1 auto;width:auto;min-width:0;max-width:100%;height:auto;min-height:44px;margin:0;padding:10px 14px;border-radius:10px;font-size:15px;white-space:normal;overflow-wrap:anywhere}
+.workflow-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.workflow-status .workflow-actions .bt{flex:1 1 160px;min-height:44px;margin:0;white-space:normal}
+.workflow-status .cd p,.workflow-status .rv{overflow-wrap:anywhere;white-space:normal}
+.workflow-status .cd .workflow-lead{margin:0;color:var(--tx);font-size:17px;font-weight:600}
+.workflow-status .cd .workflow-detail{margin:4px 0 0}
+.workflow-status .rv{max-width:60%}
+.workflow-status .gp{margin-top:12px}
+.workflow-status .cd>.pm{margin:10px 0 0}.workflow-status .gp+.workflow-detail{margin-top:10px}
+.workflow-connection .rw{flex-wrap:wrap}
+.workflow-connection .rx{flex-basis:100%}
+.workflow-connection .rw>.bt{flex:0 0 100%;height:auto;min-height:44px;padding:8px 12px;margin:2px 0 0;font-size:15px}
+.workflow-sheet button:focus-visible,.workflow-status button:focus-visible{outline:3px solid var(--bl);outline-offset:3px}
+.workflow-sheet button:disabled,.workflow-status button:disabled{opacity:.5;cursor:default}
+#sc.dk .shp.workflow-sheet{width:480px;max-height:calc(100% - 48px);padding-top:14px}
+#sc.dk :is(.workflow-head,.workflow-body,.workflow-footer){padding-left:20px;padding-right:20px}
+@media(max-width:360px){.workflow-head,.workflow-body{padding-left:14px;padding-right:14px}.workflow-footer{padding:12px 14px}.workflow-status .workflow-actions .bt{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.shp.workflow-sheet{transition:none}}
