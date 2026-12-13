@@ -33,7 +33,35 @@
 * iPhone、iPad 均可。未逐个验证 iOS / iPadOS 版本，因此不列出支持版本。
 * 首次配对需要一根数据线。无线备份要求手机和 NAS 在同一局域网。
 * 备份位置所在的共享文件夹需有足够空间，可按手机已用容量估算，保留历史版本会占用更多。
+## 📱 移动端预览
 
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/iPhone1.png" width="260"></td>
+    <td align="center"><img src="screenshots/iPhone2.png" width="260"></td>
+    <td align="center"><img src="screenshots/iPhone3.png" width="260"></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/iPhone4.jpg" width="260"></td>
+    <td align="center"><img src="screenshots/iPhone5.jpg" width="260"></td>
+    <td></td>
+  </tr>
+</table>
+
+## 💻 桌面端预览
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/PC1.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC2.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC3.png" width="320"></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/PC4.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC5.png" width="320"></td>
+    <td align="center"><img src="screenshots/PC6.png" width="320"></td>
+  </tr>
+</table>
 ## 安装
 
 1. 在 [Releases](https://github.com/iranee/qnap-iphone-backup/releases) 下载最新的 `.qpkg` 文件。
