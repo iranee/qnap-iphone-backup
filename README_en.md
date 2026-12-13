@@ -1,9 +1,13 @@
-# iPhone Backup for QNAP
+<div align="center">
+  <picture>
+    <img alt="OpenViking" src="/icons/iPhoneBackup.png" width="200" height="200">
+  </picture>
+<h1> iPhone Backup for QNAP</h1>
 
-[![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-QNAP%20QTS%205.2%2B-orange.svg)](#requirements)
-[![Arch](https://img.shields.io/badge/Arch-x86__64-green.svg)](#requirements)
+[![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Platform](https://img.shields.io/badge/Platform-QNAP%20QTS%205.2%2B-orange.svg)](#环境要求) [![Arch](https://img.shields.io/badge/Arch-x86__64-green.svg)](#环境要求)
 
+[中文](/README.md) / [English](/README_en.md)
+</div>
 A QPKG that backs up iPhones and iPads to a QNAP NAS. After installation, open the web console in a browser. Connect the phone once with a USB cable and tap Trust on the phone. After that, the phone is backed up on a schedule whenever it is on the same local network as the NAS. Backups are stored in a shared folder on the NAS.
 
 ## Features
