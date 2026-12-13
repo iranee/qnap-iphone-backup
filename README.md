@@ -1,8 +1,13 @@
-# iPhone 备份（QNAP）
+<div align="center">
+  <picture>
+    <img alt="OpenViking" src="/icons/iPhoneBackup.png" width="200" height="200">
+  </picture>
+<h1> iPhone 备份（QNAP）</h1>
 
-[![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-QNAP%20QTS%205.2%2B-orange.svg)](#环境要求)
-[![Arch](https://img.shields.io/badge/Arch-x86__64-green.svg)](#环境要求)
+[![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Platform](https://img.shields.io/badge/Platform-QNAP%20QTS%205.2%2B-orange.svg)](#环境要求) [![Arch](https://img.shields.io/badge/Arch-x86__64-green.svg)](#环境要求)
+
+[中文](/README.md) / [English](/README_en.md)
+</div>
 
 在 QNAP NAS 上备份 iPhone 和 iPad 的 QPKG 应用。安装后通过浏览器访问控制台，首次用数据线连接并在手机上点“信任”，之后手机连上同一局域网的 Wi-Fi 即可按计划自动备份。备份数据保存在 NAS 上指定的共享文件夹中。
 
