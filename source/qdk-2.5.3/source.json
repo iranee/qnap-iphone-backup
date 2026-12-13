@@ -1,0 +1,15 @@
+{
+  "qdk_version": "2.5.3",
+  "archive_name": "qdk_2.5.3_amd64.deb",
+  "archive_sha256": "17b3841b7d4590a4ee025844ba583304b5e3c497d9fa8934d5175131d3908022",
+  "url": "https://github.com/qnap-dev/QDK/releases/download/v2.5.3/qdk_2.5.3_amd64.deb",
+  "installer_modified": false,
+  "scope": "QDK scripts, templates, qbuild and GPL; qpkg_encrypt is a host build tool, not a runtime payload",
+  "host_tool": {
+    "archive_member": "usr/bin/qpkg_encrypt",
+    "sha256": "fe4dfd4585d9f9c7a3e350d9801747c77bf8866241f1623880d8b42a6f682b4f",
+    "prepare": "dpkg-deb -x qdk_2.5.3_amd64.deb verification/qdk-host",
+    "build_environment": "QDK_HOST_BIN=verification/qdk-host/usr/bin (use an absolute path when overriding)",
+    "included_in_runtime_package": false
+  }
+}

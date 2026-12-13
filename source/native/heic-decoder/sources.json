@@ -1,0 +1,886 @@
+{
+  "schema_version": 1,
+  "subject": "Unmodified npm libheif-js@1.23.5 browser WASM source and license archive",
+  "path_convention": "path/paths/input_path are relative to iPhoneBackup project root; source_file is relative to archive_root.",
+  "source_url_basis": "Canonical source locators for pinned revisions/assets; local downloads reused without redownloading. Original HTTP request logs unavailable; no remote signature/provenance verification claimed.",
+  "archives": [
+    {
+      "id": "npm",
+      "filename": "libheif-js-1.23.5.tgz",
+      "version": "1.23.5",
+      "commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "archive_root": "package",
+      "repository": null,
+      "source_url": "https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.5.tgz",
+      "path": "source/native/heic-decoder/archives/libheif-js-1.23.5.tgz",
+      "input_path": "verification/libheif-js-1.23.5.tgz",
+      "sha256": "d0bfe7198bd624c524cef8ccf78e15ceb42683c87598c64c2e13ced0d8680932",
+      "bytes": 2756050,
+      "pax_commit": null,
+      "member_count": 15,
+      "archive_kind": "original published npm distribution",
+      "commit_basis": "gitHead in archived npm metadata; metadata SHA1 and SHA512 integrity matched locally."
+    },
+    {
+      "id": "libheif-js",
+      "filename": "libheif-js-d8ec4bc-source.tar.gz",
+      "version": "1.23.5",
+      "commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "archive_root": "libheif-js-d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "repository": "catdad-experiments/libheif-js",
+      "source_url": "https://codeload.github.com/catdad-experiments/libheif-js/tar.gz/d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "path": "source/native/heic-decoder/archives/libheif-js-d8ec4bc-source.tar.gz",
+      "input_path": "verification/libheif-js-d8ec4bc-source.tar.gz",
+      "sha256": "db9c0c25b15c5c351ac5b045b01009cc446f5712091300656902f9e40a2934db",
+      "bytes": 10267,
+      "pax_commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "member_count": 23,
+      "archive_kind": "original git source archive",
+      "commit_basis": "Task pin matches embedded git archive PAX comment.",
+      "pinned_source_url": "https://github.com/catdad-experiments/libheif-js/tree/d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d"
+    },
+    {
+      "id": "build-shell",
+      "filename": "libheif-emscripten-v1.23.5-source.tar.gz",
+      "version": "v1.23.5",
+      "commit": "5c8968a44e9c68ae677e24790d77d001ed7fe7cc",
+      "archive_root": "libheif-emscripten-1.23.5",
+      "repository": "catdad-experiments/libheif-emscripten",
+      "source_url": "https://codeload.github.com/catdad-experiments/libheif-emscripten/tar.gz/refs/tags/v1.23.5",
+      "path": "source/native/heic-decoder/archives/libheif-emscripten-v1.23.5-source.tar.gz",
+      "input_path": "verification/libheif-emscripten-v1.23.5-source.tar.gz",
+      "sha256": "8e3395ca983e369448bea84d223c35f1117373953e00219588415f1bc37c86ea",
+      "bytes": 3128,
+      "pax_commit": "5c8968a44e9c68ae677e24790d77d001ed7fe7cc",
+      "member_count": 12,
+      "archive_kind": "original git source archive",
+      "commit_basis": "Task pin matches embedded git archive PAX comment.",
+      "pinned_source_url": "https://github.com/catdad-experiments/libheif-emscripten/tree/5c8968a44e9c68ae677e24790d77d001ed7fe7cc"
+    },
+    {
+      "id": "libheif",
+      "filename": "libheif-413e2a8-source.tar.gz",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "archive_root": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "repository": "strukturag/libheif",
+      "source_url": "https://codeload.github.com/strukturag/libheif/tar.gz/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "path": "source/native/heic-decoder/archives/libheif-413e2a8-source.tar.gz",
+      "input_path": "verification/libheif-413e2a8-source.tar.gz",
+      "sha256": "ef8e86a4e5670b7338a58b17553e306b8be88e506587b265dfdfe44495896999",
+      "bytes": 2220554,
+      "pax_commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "member_count": 818,
+      "archive_kind": "original git source archive",
+      "commit_basis": "Task pin matches embedded git archive PAX comment.",
+      "pinned_source_url": "https://github.com/strukturag/libheif/tree/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00"
+    },
+    {
+      "id": "libde265",
+      "filename": "libde265-1.0.15-source.tar.gz",
+      "version": "1.0.15",
+      "commit": "17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4",
+      "archive_root": "libde265-1.0.15",
+      "repository": "strukturag/libde265",
+      "source_url": "https://github.com/strukturag/libde265/releases/download/v1.0.15/libde265-1.0.15.tar.gz",
+      "path": "source/native/heic-decoder/archives/libde265-1.0.15-source.tar.gz",
+      "input_path": "verification/libde265-1.0.15-source.tar.gz",
+      "sha256": "00251986c29d34d3af7117ed05874950c875dd9292d016be29d3b3762666511d",
+      "bytes": 846016,
+      "pax_commit": null,
+      "member_count": 242,
+      "archive_kind": "release source asset; NOT a git tag snapshot",
+      "commit_basis": "v1.0.15 tag commit supplied in task. Release archive has no embedded git commit; no byte identity with a git snapshot is asserted.",
+      "pinned_source_url": "https://github.com/strukturag/libde265/tree/17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4"
+    },
+    {
+      "id": "emscripten",
+      "filename": "emscripten-3.1.61-source.tar.gz",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "archive_root": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "repository": "emscripten-core/emscripten",
+      "source_url": "https://codeload.github.com/emscripten-core/emscripten/tar.gz/67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "path": "source/native/heic-decoder/archives/emscripten-3.1.61-source.tar.gz",
+      "input_path": "verification/emscripten-3.1.61-source.tar.gz",
+      "sha256": "88232dd77f0efe45327c29091c39e260d69469d2128b752c61e4c8c98d47a6ef",
+      "bytes": 29358795,
+      "pax_commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "member_count": 9910,
+      "archive_kind": "original git source archive",
+      "commit_basis": "Task pin matches embedded git archive PAX comment.",
+      "pinned_source_url": "https://github.com/emscripten-core/emscripten/tree/67fa4c16496b157a7fc3377afd69ee0445e8a6e3"
+    }
+  ],
+  "npm_metadata": {
+    "path": "source/native/heic-decoder/npm-registry-metadata.json",
+    "source_url": "https://registry.npmjs.org/libheif-js/1.23.5",
+    "sha256": "fac4b05f2e3c0f362dc20023b27ee5321b9104e452ad9c2f537ae89cce7ba7f3",
+    "bytes": 2464,
+    "dist_shasum": "6d44e05c7004b98d08ab9bec664d8121056112eb",
+    "dist_integrity": "sha512-umXZPthnWZtF3iG/5mQG+AZ2V6i0UeYpo3z2CkggTEgL8dKmIIwJT6TDuAMuabXa1yTW8uJ1ZAgR+CxNTklYYw==",
+    "sha1_verified": true,
+    "sha512_verified": true
+  },
+  "licenses": [
+    {
+      "filename": "libheif-COPYING.txt",
+      "archive_id": "libheif",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file": "COPYING",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "bytes": 44366,
+      "paths": [
+        "source/native/heic-decoder/licenses/libheif-COPYING.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libheif-COPYING.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif.txt"
+    },
+    {
+      "filename": "libheif-LGPL-3.0-or-later-notice.txt",
+      "archive_id": "libheif",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file": "libheif/api/libheif/heif.h",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/libheif/api/libheif/heif.h",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/libheif/api/libheif/heif.h",
+      "source_file_sha256": "cb0bb43ff20199d1d6347af7c342ef8795dcf6cc517bd498c114b59f359af8fd",
+      "source_lines": [
+        1,
+        19
+      ],
+      "copy_mode": "verbatim line-range bytes; no text/newline changes",
+      "sha256": "c0acdafc58cf45f394ab796d279001f16b7748a3b74d63dab34574d95ac8a42f",
+      "bytes": 774,
+      "paths": [
+        "source/native/heic-decoder/licenses/libheif-LGPL-3.0-or-later-notice.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libheif-LGPL-3.0-or-later-notice.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif.txt"
+    },
+    {
+      "filename": "libde265-COPYING.txt",
+      "archive_id": "libde265",
+      "version": "1.0.15",
+      "commit": "17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4",
+      "source_file": "COPYING",
+      "archive_member": "libde265-1.0.15/COPYING",
+      "source_file_url": "https://github.com/strukturag/libde265/blob/17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4/COPYING",
+      "source_file_sha256": "02cc1585a20677992e0ba578fa692635dc193735f2691dc81de924b51c4e8020",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "02cc1585a20677992e0ba578fa692635dc193735f2691dc81de924b51c4e8020",
+      "bytes": 44339,
+      "paths": [
+        "source/native/heic-decoder/licenses/libde265-COPYING.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libde265-COPYING.txt"
+      ],
+      "shared_collection": "shared/licenses/libde265.txt"
+    },
+    {
+      "filename": "libde265-LGPL-3.0-or-later-notice.txt",
+      "archive_id": "libde265",
+      "version": "1.0.15",
+      "commit": "17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4",
+      "source_file": "libde265/de265.h",
+      "archive_member": "libde265-1.0.15/libde265/de265.h",
+      "source_file_url": "https://github.com/strukturag/libde265/blob/17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4/libde265/de265.h",
+      "source_file_sha256": "548ca6e6bfd34ca6640d00486aa9539fc391bace61e2197421cf9095d6bbe84f",
+      "source_lines": [
+        1,
+        19
+      ],
+      "copy_mode": "verbatim line-range bytes; no text/newline changes",
+      "sha256": "01810f59b757ca00a898b869481ea776f8478d75a900868970f7d151fcf0c9ab",
+      "bytes": 794,
+      "paths": [
+        "source/native/heic-decoder/licenses/libde265-LGPL-3.0-or-later-notice.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libde265-LGPL-3.0-or-later-notice.txt"
+      ],
+      "shared_collection": "shared/licenses/libde265.txt"
+    },
+    {
+      "filename": "LGPL-3.0.txt",
+      "archive_id": "libheif",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file": "COPYING",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "source_lines": [
+        8,
+        173
+      ],
+      "copy_mode": "verbatim line-range bytes; no text/newline changes",
+      "sha256": "97628afebc60f026f5c2b25d7491c46a5c4ee61f693e7cfa07fbd2c03605979b",
+      "bytes": 7652,
+      "paths": [
+        "source/native/heic-decoder/licenses/LGPL-3.0.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/LGPL-3.0.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif.txt"
+    },
+    {
+      "filename": "GPL-3.0.txt",
+      "archive_id": "libheif",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file": "COPYING",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "source_lines": [
+        176,
+        850
+      ],
+      "copy_mode": "verbatim line-range bytes; no text/newline changes",
+      "sha256": "0ae0485a5bd37a63e63603596417e4eb0e653334fa6c7f932ca3a0e85d4af227",
+      "bytes": 35148,
+      "paths": [
+        "source/native/heic-decoder/licenses/GPL-3.0.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/GPL-3.0.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif.txt"
+    },
+    {
+      "filename": "libheif-wrappers-MIT.txt",
+      "archive_id": "libheif",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file": "COPYING",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/COPYING",
+      "source_file_sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "source_lines": [
+        853,
+        871
+      ],
+      "copy_mode": "verbatim line-range bytes; no text/newline changes",
+      "sha256": "e1f8039c86834820b18e54e3e04093d5ed795dd783a7a87da7bfaf0740f55d47",
+      "bytes": 1065,
+      "paths": [
+        "source/native/heic-decoder/licenses/libheif-wrappers-MIT.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libheif-wrappers-MIT.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif.txt"
+    },
+    {
+      "filename": "libheif-CXX-wrapper-MIT.txt",
+      "archive_id": "libheif",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file": "libheif/api/libheif/heif_cxx.h",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/libheif/api/libheif/heif_cxx.h",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/libheif/api/libheif/heif_cxx.h",
+      "source_file_sha256": "73d510ce199bd969437f38e5829b10c0d0bddfadc1148b4a43abfc1572f1b12c",
+      "source_lines": [
+        1,
+        25
+      ],
+      "copy_mode": "verbatim line-range bytes; no text/newline changes",
+      "sha256": "5f5aa6b3beeee5b3ebc602f8c8b4121ec4b8aa2cb065a3707e00f573180e0d41",
+      "bytes": 1187,
+      "paths": [
+        "source/native/heic-decoder/licenses/libheif-CXX-wrapper-MIT.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libheif-CXX-wrapper-MIT.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif.txt"
+    },
+    {
+      "filename": "libheif-Go-wrapper-MIT.txt",
+      "archive_id": "libheif",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file": "go/heif/heif.go",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/go/heif/heif.go",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/go/heif/heif.go",
+      "source_file_sha256": "ab5a718aba0ea6f17b100316104bb1e37e692f36f92a57f1eb068d48f35bf850",
+      "source_lines": [
+        1,
+        26
+      ],
+      "copy_mode": "verbatim line-range bytes; no text/newline changes",
+      "sha256": "ccdd0b792ee19b5ae2b62667474ffe5d66fc966b362e9cf444903650f51642e5",
+      "bytes": 1242,
+      "paths": [
+        "source/native/heic-decoder/licenses/libheif-Go-wrapper-MIT.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libheif-Go-wrapper-MIT.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif.txt"
+    },
+    {
+      "filename": "libheif-js-LICENSE.txt",
+      "archive_id": "libheif-js",
+      "version": "1.23.5",
+      "commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "source_file": "LICENSE",
+      "archive_member": "libheif-js-d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/LICENSE",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-js/blob/d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/LICENSE",
+      "source_file_sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+      "bytes": 7652,
+      "paths": [
+        "source/native/heic-decoder/licenses/libheif-js-LICENSE.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libheif-js-LICENSE.txt"
+      ],
+      "shared_collection": "shared/licenses/libheif-js.txt"
+    },
+    {
+      "filename": "Emscripten-LICENSE.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "LICENSE",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/LICENSE",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/LICENSE",
+      "source_file_sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
+      "bytes": 5093,
+      "paths": [
+        "source/native/heic-decoder/licenses/Emscripten-LICENSE.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/Emscripten-LICENSE.txt"
+      ],
+      "shared_collection": "shared/licenses/Emscripten.txt"
+    },
+    {
+      "filename": "Emscripten-AUTHORS.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "AUTHORS",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/AUTHORS",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/AUTHORS",
+      "source_file_sha256": "56f7df65203d4858dac19cafe3a84a8c49abaff56b67d32d2d463d5fef6e440b",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "56f7df65203d4858dac19cafe3a84a8c49abaff56b67d32d2d463d5fef6e440b",
+      "bytes": 28933,
+      "paths": [
+        "source/native/heic-decoder/licenses/Emscripten-AUTHORS.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/Emscripten-AUTHORS.txt"
+      ],
+      "shared_collection": "shared/licenses/Emscripten.txt"
+    },
+    {
+      "filename": "musl-COPYRIGHT.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/libc/musl/COPYRIGHT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libc/musl/COPYRIGHT",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libc/musl/COPYRIGHT",
+      "source_file_sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+      "bytes": 6204,
+      "paths": [
+        "source/native/heic-decoder/licenses/musl-COPYRIGHT.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/musl-COPYRIGHT.txt"
+      ],
+      "shared_collection": "shared/licenses/musl.txt"
+    },
+    {
+      "filename": "libcxx-LICENSE.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/libcxx/LICENSE.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxx/LICENSE.TXT",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxx/LICENSE.TXT",
+      "source_file_sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+      "bytes": 16703,
+      "paths": [
+        "source/native/heic-decoder/licenses/libcxx-LICENSE.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libcxx-LICENSE.txt"
+      ],
+      "shared_collection": "shared/licenses/libcxx.txt"
+    },
+    {
+      "filename": "libcxx-CREDITS.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/libcxx/CREDITS.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxx/CREDITS.TXT",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxx/CREDITS.TXT",
+      "source_file_sha256": "054e099bf5954c8821b880f5751d2fbf221bf43cf7c57ac1c2c5ff6263d6d9c3",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "054e099bf5954c8821b880f5751d2fbf221bf43cf7c57ac1c2c5ff6263d6d9c3",
+      "bytes": 4124,
+      "paths": [
+        "source/native/heic-decoder/licenses/libcxx-CREDITS.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libcxx-CREDITS.txt"
+      ],
+      "shared_collection": "shared/licenses/libcxx.txt"
+    },
+    {
+      "filename": "libcxxabi-LICENSE.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/libcxxabi/LICENSE.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxxabi/LICENSE.TXT",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxxabi/LICENSE.TXT",
+      "source_file_sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c",
+      "bytes": 16706,
+      "paths": [
+        "source/native/heic-decoder/licenses/libcxxabi-LICENSE.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libcxxabi-LICENSE.txt"
+      ],
+      "shared_collection": "shared/licenses/libcxxabi.txt"
+    },
+    {
+      "filename": "libcxxabi-CREDITS.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/libcxxabi/CREDITS.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxxabi/CREDITS.TXT",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxxabi/CREDITS.TXT",
+      "source_file_sha256": "a259fff28a51623f14917dd68f97f3af7804984087ddc1bfd8196d08ebb75b83",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "a259fff28a51623f14917dd68f97f3af7804984087ddc1bfd8196d08ebb75b83",
+      "bytes": 1660,
+      "paths": [
+        "source/native/heic-decoder/licenses/libcxxabi-CREDITS.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/libcxxabi-CREDITS.txt"
+      ],
+      "shared_collection": "shared/licenses/libcxxabi.txt"
+    },
+    {
+      "filename": "compiler-rt-LICENSE.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/compiler-rt/LICENSE.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/compiler-rt/LICENSE.TXT",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/compiler-rt/LICENSE.TXT",
+      "source_file_sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+      "bytes": 16708,
+      "paths": [
+        "source/native/heic-decoder/licenses/compiler-rt-LICENSE.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/compiler-rt-LICENSE.txt"
+      ],
+      "shared_collection": "shared/licenses/compiler-rt.txt"
+    },
+    {
+      "filename": "compiler-rt-CREDITS.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/compiler-rt/CREDITS.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/compiler-rt/CREDITS.TXT",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/compiler-rt/CREDITS.TXT",
+      "source_file_sha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461",
+      "bytes": 1049,
+      "paths": [
+        "source/native/heic-decoder/licenses/compiler-rt-CREDITS.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/compiler-rt-CREDITS.txt"
+      ],
+      "shared_collection": "shared/licenses/compiler-rt.txt"
+    },
+    {
+      "filename": "dlmalloc.c.txt",
+      "archive_id": "emscripten",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file": "system/lib/dlmalloc.c",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/dlmalloc.c",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/dlmalloc.c",
+      "source_file_sha256": "de077adcccfc9fe18d91a4dc4d7bcc501156a9d28e982635c95931c763be7c96",
+      "source_lines": null,
+      "copy_mode": "verbatim original bytes",
+      "sha256": "de077adcccfc9fe18d91a4dc4d7bcc501156a9d28e982635c95931c763be7c96",
+      "bytes": 236444,
+      "paths": [
+        "source/native/heic-decoder/licenses/dlmalloc.c.txt",
+        "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses/dlmalloc.c.txt"
+      ],
+      "shared_collection": "shared/licenses/dlmalloc.txt"
+    }
+  ],
+  "build_source_evidence": [
+    {
+      "archive_id": "libheif-js",
+      "source_file": "scripts/install.js",
+      "archive_member": "libheif-js-d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/scripts/install.js",
+      "source_file_sha256": "544a3fe9fc953294f3db075f6258dc57e2bc4ed6a513e7c3ecd15ef66ce5d37d",
+      "version": "1.23.5",
+      "commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-js/blob/d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/scripts/install.js"
+    },
+    {
+      "archive_id": "libheif-js",
+      "source_file": "scripts/bundle.js",
+      "archive_member": "libheif-js-d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/scripts/bundle.js",
+      "source_file_sha256": "8a689c0ac9c9ba26a003a19c72bf64652b8d8dcb6a60df057f7e093a58bee89a",
+      "version": "1.23.5",
+      "commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-js/blob/d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/scripts/bundle.js"
+    },
+    {
+      "archive_id": "libheif-js",
+      "source_file": "package.json",
+      "archive_member": "libheif-js-d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/package.json",
+      "source_file_sha256": "a1cf01c3130e5ee02546c26e33d7ab930b3c9c03192f3a52385bac7ccbf5adc3",
+      "version": "1.23.5",
+      "commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-js/blob/d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d/package.json"
+    },
+    {
+      "archive_id": "build-shell",
+      "source_file": ".github/workflows/emscripten.yml",
+      "archive_member": "libheif-emscripten-1.23.5/.github/workflows/emscripten.yml",
+      "source_file_sha256": "a11b09520bf0af55dd522cfe81d3b1cb556e19ca0e87b0fd923f637d8ed40fe7",
+      "version": "v1.23.5",
+      "commit": "5c8968a44e9c68ae677e24790d77d001ed7fe7cc",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-emscripten/blob/5c8968a44e9c68ae677e24790d77d001ed7fe7cc/.github/workflows/emscripten.yml"
+    },
+    {
+      "archive_id": "build-shell",
+      "source_file": "dist-prep.sh",
+      "archive_member": "libheif-emscripten-1.23.5/dist-prep.sh",
+      "source_file_sha256": "73cc977340ecbdb25ea1f4c4f4883757da837df68a6f48e2d9cd3f2bf71cf6dd",
+      "version": "v1.23.5",
+      "commit": "5c8968a44e9c68ae677e24790d77d001ed7fe7cc",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-emscripten/blob/5c8968a44e9c68ae677e24790d77d001ed7fe7cc/dist-prep.sh"
+    },
+    {
+      "archive_id": "build-shell",
+      "source_file": ".gitmodules",
+      "archive_member": "libheif-emscripten-1.23.5/.gitmodules",
+      "source_file_sha256": "fda3a516850dd85c2f00e60b823ab3c0017354882d61b6786a7df2dcc1a7ceb3",
+      "version": "v1.23.5",
+      "commit": "5c8968a44e9c68ae677e24790d77d001ed7fe7cc",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-emscripten/blob/5c8968a44e9c68ae677e24790d77d001ed7fe7cc/.gitmodules"
+    },
+    {
+      "archive_id": "build-shell",
+      "source_file": "README.md",
+      "archive_member": "libheif-emscripten-1.23.5/README.md",
+      "source_file_sha256": "2cb99c005b64112eef7ecae084529618ac010ba0050a49fc0cf749ea75084fc4",
+      "version": "v1.23.5",
+      "commit": "5c8968a44e9c68ae677e24790d77d001ed7fe7cc",
+      "source_file_url": "https://github.com/catdad-experiments/libheif-emscripten/blob/5c8968a44e9c68ae677e24790d77d001ed7fe7cc/README.md"
+    },
+    {
+      "archive_id": "libheif",
+      "source_file": "build-emscripten.sh",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/build-emscripten.sh",
+      "source_file_sha256": "30bb603cea13ecb9fe05883f16b85a3d22e9b418fe6b961e89042ef80a536087",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/build-emscripten.sh"
+    },
+    {
+      "archive_id": "libheif",
+      "source_file": "scripts/run-ci.sh",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/scripts/run-ci.sh",
+      "source_file_sha256": "54c85bcc6d4468a3a72718172f0e726a3a82b24bd15ad71d4a4618472121a8ab",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/scripts/run-ci.sh"
+    },
+    {
+      "archive_id": "libheif",
+      "source_file": "scripts/install-ci-linux.sh",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/scripts/install-ci-linux.sh",
+      "source_file_sha256": "57d62e689c5113b7a4a72dc5f487b6211b4845e50cac9fbbac84c1d2efd7d941",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/scripts/install-ci-linux.sh"
+    },
+    {
+      "archive_id": "libheif",
+      "source_file": "scripts/prepare-ci.sh",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/scripts/prepare-ci.sh",
+      "source_file_sha256": "46a25cb83f94684a5ed5a9485fe26dceb7158ee85df78bf391aa6cbaf7a0b92c",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/scripts/prepare-ci.sh"
+    },
+    {
+      "archive_id": "libheif",
+      "source_file": "CMakeLists.txt",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/CMakeLists.txt",
+      "source_file_sha256": "0e2b6461f5dfd04fe4971d9f06aa96ea83cb444a721b9e2883a8c7278e5eacf8",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/CMakeLists.txt"
+    },
+    {
+      "archive_id": "libheif",
+      "source_file": "post.js",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/post.js",
+      "source_file_sha256": "67b6f172bae9e4aebdae6de6409aede29fbeb829acfd656670e8ddd22d577c5d",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/post.js"
+    },
+    {
+      "archive_id": "libheif",
+      "source_file": "libheif/api/libheif/heif_emscripten.h",
+      "archive_member": "libheif-413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/libheif/api/libheif/heif_emscripten.h",
+      "source_file_sha256": "a75072cd68bd0299d2129408864580e1b39a55dc73e8948db32bceaab23276e9",
+      "version": "1.23.5",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "source_file_url": "https://github.com/strukturag/libheif/blob/413e2a87e6a70b3eccc3a3adc5801179dd2d9e00/libheif/api/libheif/heif_emscripten.h"
+    },
+    {
+      "archive_id": "libde265",
+      "source_file": "configure.ac",
+      "archive_member": "libde265-1.0.15/configure.ac",
+      "source_file_sha256": "d46e3c0a2eac65d9094f28348e4ca12951e7d5f3804edd1abcda79531f3f1cbb",
+      "version": "1.0.15",
+      "commit": "17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4",
+      "source_file_url": "https://github.com/strukturag/libde265/blob/17bb8d9fcea62db8cdeb0fc7ef8d15dbd19a22e4/configure.ac"
+    },
+    {
+      "archive_id": "emscripten",
+      "source_file": "emscripten-version.txt",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/emscripten-version.txt",
+      "source_file_sha256": "87a4053327e211a1cc7f0bdb3e60b3c4f9701240fc3cbb4d29d26df916739375",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/emscripten-version.txt"
+    },
+    {
+      "archive_id": "emscripten",
+      "source_file": "system/lib/libc/musl/VERSION",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libc/musl/VERSION",
+      "source_file_sha256": "fe2b7c237b5a6e42818aa3e4f7fc5820f49c32289c32c96260ef89a8c8f6d3d7",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libc/musl/VERSION"
+    }
+  ],
+  "vendor_bundle": {
+    "archive_id": "npm",
+    "source_file": "libheif-wasm/libheif-bundle.js",
+    "archive_member": "package/libheif-wasm/libheif-bundle.js",
+    "source_file_sha256": "074b2b55ef3de477ba9f794ca381f3f0324c1cba8c91b4af07395f39c22d54cc",
+    "version": "1.23.5",
+    "commit": "d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d",
+    "path": "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/libheif-bundle.js",
+    "sha256": "074b2b55ef3de477ba9f794ca381f3f0324c1cba8c91b4af07395f39c22d54cc",
+    "bytes": 2044206,
+    "byte_identical_to_npm": true,
+    "modified": false
+  },
+  "runtime_components": [
+    {
+      "archive_id": "emscripten",
+      "source_file": "LICENSE",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/LICENSE",
+      "source_file_sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/LICENSE",
+      "name": "Emscripten",
+      "component_version": "3.1.61 (source version file: 3.1.61-git)",
+      "license": "MIT OR NCSA; full file also includes Node.js notice"
+    },
+    {
+      "archive_id": "emscripten",
+      "source_file": "system/lib/libc/musl/COPYRIGHT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libc/musl/COPYRIGHT",
+      "source_file_sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libc/musl/COPYRIGHT",
+      "name": "musl",
+      "component_version": "1.2.5",
+      "license": "MIT with additional component notices; retain full COPYRIGHT"
+    },
+    {
+      "archive_id": "emscripten",
+      "source_file": "system/lib/libcxx/LICENSE.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxx/LICENSE.TXT",
+      "source_file_sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxx/LICENSE.TXT",
+      "name": "libcxx",
+      "component_version": "Emscripten 3.1.61 bundled snapshot; no independent release asserted",
+      "license": "Apache-2.0 WITH LLVM-exception plus legacy terms"
+    },
+    {
+      "archive_id": "emscripten",
+      "source_file": "system/lib/libcxxabi/LICENSE.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxxabi/LICENSE.TXT",
+      "source_file_sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/libcxxabi/LICENSE.TXT",
+      "name": "libcxxabi",
+      "component_version": "Emscripten 3.1.61 bundled snapshot; no independent release asserted",
+      "license": "Apache-2.0 WITH LLVM-exception plus legacy terms"
+    },
+    {
+      "archive_id": "emscripten",
+      "source_file": "system/lib/compiler-rt/LICENSE.TXT",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/compiler-rt/LICENSE.TXT",
+      "source_file_sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/compiler-rt/LICENSE.TXT",
+      "name": "compiler-rt",
+      "component_version": "Emscripten 3.1.61 bundled snapshot; no independent release asserted",
+      "license": "Apache-2.0 WITH LLVM-exception plus legacy terms"
+    },
+    {
+      "archive_id": "emscripten",
+      "source_file": "system/lib/dlmalloc.c",
+      "archive_member": "emscripten-67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/dlmalloc.c",
+      "source_file_sha256": "de077adcccfc9fe18d91a4dc4d7bcc501156a9d28e982635c95931c763be7c96",
+      "version": "3.1.61",
+      "commit": "67fa4c16496b157a7fc3377afd69ee0445e8a6e3",
+      "source_file_url": "https://github.com/emscripten-core/emscripten/blob/67fa4c16496b157a7fc3377afd69ee0445e8a6e3/system/lib/dlmalloc.c",
+      "name": "dlmalloc",
+      "component_version": "2.8.6, Emscripten-adapted source",
+      "license": "Original Doug Lea public-domain notice at lines 53-59 references CC0-1.0. Emscripten adaptations retained, not relicensed"
+    }
+  ],
+  "license_scope": {
+    "libheif": "LGPL-3.0-or-later from heif.h:7-10; complete LGPL v3 and incorporated GPL v3 in COPYING.",
+    "libde265": "LGPL-3.0-or-later from de265.h:7-10; complete upstream COPYING preserved. Per-file blob URLs refer to tag commit; actual local bytes came from the release asset.",
+    "GPL-3.0": "Included as the base terms incorporated by LGPL v3, not a claim that the whole application is GPL.",
+    "libheif_wrappers": "MIT only for upstream Go/C++ wrappers and examples as scoped by COPYING. Original wrapper copyright headers retained. Their presence in source does not establish WASM linkage. No MIT inference for post.js, heif_emscripten.h, libheif-js or build shell.",
+    "libheif_js": "Upstream package.json declares LGPL-3.0. Existing vendor LICENSE-wrapper equals this LGPL license, not MIT; it remains unchanged.",
+    "build_shell": {
+      "status": "not distributed",
+      "upstream_license_file": "none published",
+      "evidence": "catdad-experiments/libheif-emscripten publishes no licence file: the repository was checked on 2026-12-05 and all 8 regular filenames of the v1.23.5 archive were checked. These upstream build scripts are not part of the application or of its installation package; they are named by URL as the upstream build recipe only."
+    },
+    "authors": "Emscripten AUTHORS and runtime CREDITS referenced by the licenses are copied verbatim.",
+    "dlmalloc": "Entire Emscripten system/lib/dlmalloc.c copied byte-for-byte as dlmalloc.c.txt for license/source evidence, including public-domain notice and all adaptations."
+  },
+  "build_relationships": [
+    {
+      "from": "libheif-js",
+      "to": "build-shell",
+      "evidence": "scripts/install.js:12-14",
+      "intermediate_release_url": "https://github.com/catdad-experiments/libheif-emscripten/releases/download/v1.23.5/libheif.tar.gz",
+      "note": "Intermediate compiled release referenced by upstream; not separately archived. Original final npm distribution retained."
+    },
+    {
+      "from": "build-shell",
+      "to": "libheif",
+      "submodule_path": "libheif",
+      "commit": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "evidence": ".gitmodules records repository URL. Exact gitlink commit is task-provided; tarball has no gitlink metadata. Separate source archive PAX commit matches the supplied pin."
+    },
+    {
+      "from": "build-shell",
+      "to": "emscripten",
+      "evidence": ".github/workflows/emscripten.yml:14,42-48",
+      "settings": {
+        "EMSCRIPTEN_VERSION": "3.1.61",
+        "USE_WASM": 1,
+        "USE_UNSAFE_EVAL": 0,
+        "USE_TYPESCRIPT": 1
+      }
+    },
+    {
+      "from": "libheif",
+      "to": "libde265",
+      "evidence": "build-emscripten.sh:23-24,51-66",
+      "source_url": "https://github.com/strukturag/libde265/releases/download/v1.0.15/libde265-1.0.15.tar.gz",
+      "note": "Upstream script downloads the release source asset, not a tag snapshot."
+    }
+  ],
+  "catalog_copies": [
+    "source/native/heic-decoder/sources.json",
+    "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/sources.json"
+  ],
+  "delivery": {
+    "source_archive_directory": "source/native/heic-decoder/archives",
+    "shared_license_directory": "shared/licenses",
+    "vendor_license_directory": "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/licenses",
+    "vendor_catalog_url": "/static/native/vendor/libheif-1.23.5/sources.json",
+    "vendor_license_url_prefix": "/static/native/vendor/libheif-1.23.5/licenses/",
+    "scope": "Added only permitted local files. Licenses and catalog accompany the source WebUI vendor tree. Source archives are local source-delivery material, not WebUI download routes. No shared/webui synchronization, package rebuild, installation, or running-service delivery test performed."
+  },
+  "limitations": [
+    "No WASM rebuild, reproducible-build verification, object-by-object linked-code license exhaustion, or universal compliance certification was performed.",
+    "The upstream build scripts (libheif-emscripten) come without a licence file and are not distributed with this application. The decoder that is distributed is the unmodified npm package libheif-js 1.23.5, licensed LGPL-3.0 by its package.json.",
+    "Runtime attribution follows the pinned Emscripten source tree and upstream recipe, not a proven per-object inventory of the distributed WASM.",
+    "Original source archives preserve all upstream files and notices, including README.md inside tarballs. No README/Markdown file was created or extracted.",
+    "libheif-js build dependencies use version ranges and its source archive has no package lock; exact historical JavaScript toolchain resolution is unestablished. LLVM/Binaryen/emsdk compiler distributions and intermediate compiled release are not separately archived.",
+    "This catalog covers the HEIC decoder only. The application itself, web interface included, is released under AGPL-3.0-only; see LICENSE."
+  ],
+  "verification": {
+    "archive_count": 6,
+    "license_document_count": 20,
+    "license_copy_count": 40,
+    "archives_readable": true,
+    "input_output_bytes_and_sha256_equal": true,
+    "license_original_bytes_or_declared_ranges_verified": true,
+    "all_source_reference_sha256_verified": true,
+    "npm_integrity_sha1_and_sha512_verified": true,
+    "vendor_bundle_byte_identical_to_npm": true,
+    "existing_files_preserved": [
+      {
+        "path": "qpkg.cfg",
+        "sha256_before": "2183764f4827302d59802be3496a19384a5d76f29ae1fc73582b66360e68f28f",
+        "sha256_after": "2183764f4827302d59802be3496a19384a5d76f29ae1fc73582b66360e68f28f"
+      },
+      {
+        "path": "shared/webui/static/native/third-party-notices.txt",
+        "sha256_before": "a98ada19b5c2faaf891fbb5bcdfd1faa110a1436c697bd67e9738b51e78930a3",
+        "sha256_after": "a98ada19b5c2faaf891fbb5bcdfd1faa110a1436c697bd67e9738b51e78930a3"
+      },
+      {
+        "path": "source/iphonebackup/internal/app/static/native/native-heic-worker.js",
+        "sha256_before": "7e8fb30f7df26746a2edc9142e1552f30666ead27c2cbec5dfd0b8e1fc17f2c8",
+        "sha256_after": "7e8fb30f7df26746a2edc9142e1552f30666ead27c2cbec5dfd0b8e1fc17f2c8"
+      },
+      {
+        "path": "source/iphonebackup/internal/app/static/native/third-party-notices.txt",
+        "sha256_before": "3585fc6cc5113556f2a93ee6c3e8bf231a7d376231999050cfb0076eb9b957ff",
+        "sha256_after": "3585fc6cc5113556f2a93ee6c3e8bf231a7d376231999050cfb0076eb9b957ff"
+      },
+      {
+        "path": "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/LICENSE",
+        "sha256_before": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+        "sha256_after": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596"
+      },
+      {
+        "path": "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/LICENSE-wrapper",
+        "sha256_before": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+        "sha256_after": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+      },
+      {
+        "path": "source/iphonebackup/internal/app/static/native/vendor/libheif-1.23.5/libheif-bundle.js",
+        "sha256_before": "074b2b55ef3de477ba9f794ca381f3f0324c1cba8c91b4af07395f39c22d54cc",
+        "sha256_after": "074b2b55ef3de477ba9f794ca381f3f0324c1cba8c91b4af07395f39c22d54cc"
+      }
+    ]
+  }
+}

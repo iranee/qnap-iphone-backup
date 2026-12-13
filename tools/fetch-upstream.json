@@ -1,0 +1,407 @@
+{
+  "说明": "这里列的文件与上游逐字节相同，仓库里不存放，由 tools/fetch-upstream.py 按地址取回并核对 SHA-256。files 的键是仓库里的路径，值是 [压缩包内去掉顶层目录后的路径, SHA-256]。",
+  "sources": [
+    {
+      "name": "iosbackup",
+      "version": "v1.5.7",
+      "commit": "2d9631b408a3217cbb388bee7e22fb9d5d43f88a",
+      "url": "https://codeload.github.com/razeencheng/iosbackup/tar.gz/2d9631b408a3217cbb388bee7e22fb9d5d43f88a",
+      "files": {
+        "source/iphonebackup/internal/app/backup_control_completion_test.go": [
+          "internal/app/backup_control_completion_test.go",
+          "0eb09ca2f552ecdaf0fd4e697b8d1e387a5678402e599129b72eb928d1625c2a"
+        ],
+        "source/iphonebackup/internal/app/backup_control_index_test.go": [
+          "internal/app/backup_control_index_test.go",
+          "fb86a596f84421381385ab96b31ba6e942e10618da86ca4d9f8560c6facb371a"
+        ],
+        "source/iphonebackup/internal/app/backup_control_notification_test.go": [
+          "internal/app/backup_control_notification_test.go",
+          "0a4585d44c82da044dcaeec7b44661241fe0feae023ec771ba55dc0803a7abc3"
+        ],
+        "source/iphonebackup/internal/app/backup_directory_admission_test.go": [
+          "internal/app/backup_directory_admission_test.go",
+          "f800965eb26c07ed37e185d49f1107472fe03c4676ddac3b91d18c5530df4f8f"
+        ],
+        "source/iphonebackup/internal/app/backup_export_test.go": [
+          "internal/app/backup_export_test.go",
+          "325fd84bc4e7944d51a68ef8cc6fc37c99fac45e0e60730c34ee124070396ac8"
+        ],
+        "source/iphonebackup/internal/app/backup_history_date_test.go": [
+          "internal/app/backup_history_date_test.go",
+          "cbe5808e99e7d280f97dd6f89e0bc7513ae2b817cab53603305c6e5827395d9b"
+        ],
+        "source/iphonebackup/internal/app/backup_history_freshness_test.go": [
+          "internal/app/backup_history_freshness_test.go",
+          "5261901fa88cdaa37beb0c2f5830bc87ee6a1db24ea420d262997ec0396e1388"
+        ],
+        "source/iphonebackup/internal/app/backup_history_mount_test.go": [
+          "internal/app/backup_history_mount_test.go",
+          "8dbecb1b6817462f91e4a457062d89d13ff5e4c2bde6f7e64c7897fa4074f2c6"
+        ],
+        "source/iphonebackup/internal/app/backup_history_pin_preview_test.go": [
+          "internal/app/backup_history_pin_preview_test.go",
+          "60592b46ef420a306854a9380674abd0f8522efb6deda82e156fa808fc29cc8a"
+        ],
+        "source/iphonebackup/internal/app/backup_index_coordinator_test.go": [
+          "internal/app/backup_index_coordinator_test.go",
+          "d1d9944eb7c588cbce4e46c9ff370db32fb0653fb8165c74c6b320d9250661e3"
+        ],
+        "source/iphonebackup/internal/app/backup_index_online.go": [
+          "internal/app/backup_index_online.go",
+          "6e01af92b654ff05b0214690dd42e4a1f2433dfa00b01ecba750a2f6cf2353f3"
+        ],
+        "source/iphonebackup/internal/app/backup_index_online_test.go": [
+          "internal/app/backup_index_online_test.go",
+          "325424b27bd1a68316b7aff469afed01d806df815db39fd29b390ea801f5b662"
+        ],
+        "source/iphonebackup/internal/app/backup_index_reader_test.go": [
+          "internal/app/backup_index_reader_test.go",
+          "096f8e6cce794af0ab924d0d9295f40245101e0b325d6f94b12cc52e288ffdff"
+        ],
+        "source/iphonebackup/internal/app/backup_index_routes_test.go": [
+          "internal/app/backup_index_routes_test.go",
+          "5fa8b009c01401a784e12d0c6c753995e987d598d19d0e90cecea1d0baaefe9d"
+        ],
+        "source/iphonebackup/internal/app/backup_index_source_test.go": [
+          "internal/app/backup_index_source_test.go",
+          "5310e2d58b1159b79b73f52cf349177ae6768ba872125334cf9393bf3363d41f"
+        ],
+        "source/iphonebackup/internal/app/backup_index_store_review_test.go": [
+          "internal/app/backup_index_store_review_test.go",
+          "9a402de77f5632373ce16398953c9b1554f84b766fa24d0ca7b59f69c44f664b"
+        ],
+        "source/iphonebackup/internal/app/backup_index_store_test.go": [
+          "internal/app/backup_index_store_test.go",
+          "3a40bdfdcd38747d4479f7d53b5d954557ef18640a2a8a0c7a36b1a03c430187"
+        ],
+        "source/iphonebackup/internal/app/backup_index_types.go": [
+          "internal/app/backup_index_types.go",
+          "67591e6cc17aa9559834acac9e00b6111b7be7730254499a3e3fb40b1e9e2b5b"
+        ],
+        "source/iphonebackup/internal/app/backup_job_integration_test.go": [
+          "internal/app/backup_job_integration_test.go",
+          "08f8571c936e782ebaaae73025d4fafa52edf62aae5e6293f656f87018856aeb"
+        ],
+        "source/iphonebackup/internal/app/backup_jobs_pagination.go": [
+          "internal/app/backup_jobs_pagination.go",
+          "7e1eb39b97151a468a81d77e7e3bb9dd206e40be51a2a23e3ae203df6001d39c"
+        ],
+        "source/iphonebackup/internal/app/backup_jobs_retention.go": [
+          "internal/app/backup_jobs_retention.go",
+          "e9adc48fb20b283375262b3bf489f575f5226db3b7a0063e3ebdfc8c5e74d937"
+        ],
+        "source/iphonebackup/internal/app/backup_keybag.go": [
+          "internal/app/backup_keybag.go",
+          "6230608ba7f6b1daa6b658421200cedc66382da3454be83f393a4eef6e81eff3"
+        ],
+        "source/iphonebackup/internal/app/backup_metadata_limit_test.go": [
+          "internal/app/backup_metadata_limit_test.go",
+          "c260cfb77c1544582d5e2867e240a579927e6836fce581bbdf8851dd6db875b6"
+        ],
+        "source/iphonebackup/internal/app/backup_observed_mode.go": [
+          "internal/app/backup_observed_mode.go",
+          "e37e2a9fccbe68f9e6269083b75ca3eb3231b01a710f167ae5841a0d432f826a"
+        ],
+        "source/iphonebackup/internal/app/backup_observed_mode_test.go": [
+          "internal/app/backup_observed_mode_test.go",
+          "e37b3eef75ceaeb0eebaf0e9c8ae711bc15548c8db3e81241975d0a938859600"
+        ],
+        "source/iphonebackup/internal/app/backup_password_test.go": [
+          "internal/app/backup_password_test.go",
+          "0f8237d46a77c3b3c00c1e63429f320c7e794be1e41fc83eb4e81a58de017702"
+        ],
+        "source/iphonebackup/internal/app/backup_session.go": [
+          "internal/app/backup_session.go",
+          "872fb90e608bb32aeca7730a6e67d727c77cbd7dd805e120fdbb103e511b6604"
+        ],
+        "source/iphonebackup/internal/app/backup_session_test.go": [
+          "internal/app/backup_session_test.go",
+          "667d72c6e5d8bf898b550f60bd65db2a8aedfb6c68dd0ce10d46b0759155a7c7"
+        ],
+        "source/iphonebackup/internal/app/backup_stop_context_test.go": [
+          "internal/app/backup_stop_context_test.go",
+          "ad94e7f475cfa8c4f194639a9b3145c470f2a75dd1d6b8a03ee4f3a2a4600eb3"
+        ],
+        "source/iphonebackup/internal/app/command_stream.go": [
+          "internal/app/command_stream.go",
+          "ce41b637e3c8a9ee6e695eea5b5d2dc3ee8a5dddb3141bab5e671c59d8e2eef7"
+        ],
+        "source/iphonebackup/internal/app/command_stream_test.go": [
+          "internal/app/command_stream_test.go",
+          "72822119a5085bbc1ff71fc00036170c36901741a47fc7adbd4496efee77f926"
+        ],
+        "source/iphonebackup/internal/app/config_store_test.go": [
+          "internal/app/config_store_test.go",
+          "c9ec34947fbb369323d6dfeb1889a953100ef65df108f50ade02c2aaa7e21239"
+        ],
+        "source/iphonebackup/internal/app/http_server.go": [
+          "internal/app/http_server.go",
+          "e15a940923051ad4728f019a33de0b808c30c70ec44188b59f4db61d31a5db48"
+        ],
+        "source/iphonebackup/internal/app/http_server_test.go": [
+          "internal/app/http_server_test.go",
+          "1c85bdd926f72f2a5aa302e96d0ca42493f72007c9332a1ffa8c0e19fc10b7a6"
+        ],
+        "source/iphonebackup/internal/app/mux_lifecycle_test.go": [
+          "internal/app/mux_lifecycle_test.go",
+          "199257533eb4c6a261ad44aeaebfad74c192af98396b9bfdf852370fa70dd233"
+        ],
+        "source/iphonebackup/internal/app/muxd_exec.go": [
+          "internal/app/muxd_exec.go",
+          "7b8a04e83ee5ecd7794638b76a00e70e0bf450119ddae2223eb4cf868717cace"
+        ],
+        "source/iphonebackup/internal/app/notification_delivery_test.go": [
+          "internal/app/notification_delivery_test.go",
+          "cd701bd04a6a447f16101062a0cedd1681eae7c0d45533032f8834ce8986ed36"
+        ],
+        "source/iphonebackup/internal/app/notification_security_test.go": [
+          "internal/app/notification_security_test.go",
+          "72d6426cbbdec9d9aac1525e3cbdfb1e631fcdbe7976842fc28759e5e9ed519a"
+        ],
+        "source/iphonebackup/internal/app/notification_test.go": [
+          "internal/app/notification_test.go",
+          "d12cc574fd98aa948f5ec2851ab1df01cfa1913229f22d4f4b684104f79c6680"
+        ],
+        "source/iphonebackup/internal/app/resource_benchmark_test.go": [
+          "internal/app/resource_benchmark_test.go",
+          "85e03fb14e80db352a1f631c72f0736cb962011789a7e257586bd93499c1a17e"
+        ],
+        "source/iphonebackup/internal/app/secrets_compat_test.go": [
+          "internal/app/secrets_compat_test.go",
+          "9392ea7a230f685f9e0fe0b151ddf04045384312a2d8540d40d336cdc40b22cd"
+        ],
+        "source/iphonebackup/internal/app/secrets_test.go": [
+          "internal/app/secrets_test.go",
+          "69d03e8ccff666acfe6d7f1eb5560cd685a4e08433c661fb6b8c389b393ad06a"
+        ],
+        "source/iphonebackup/internal/app/tail_buffer_test.go": [
+          "internal/app/tail_buffer_test.go",
+          "72cf09ca88c5ebc7f81d4da7b764285d4ecc477bd06d775cb4220503d972d6ae"
+        ],
+        "source/iphonebackup/internal/app/testdata/context-i18n.test.js": [
+          "internal/app/testdata/context-i18n.test.js",
+          "9e4af42ea16a106aa7f3674536fc321f6b2b15bd09985ff356a2e5b6ba2dad62"
+        ],
+        "source/iphonebackup/internal/app/unback_local_test.go": [
+          "internal/app/unback_local_test.go",
+          "003703c82284a3e531154f21db699ad037f01f89fe85f5258f71397ffa877142"
+        ],
+        "source/iphonebackup/internal/backupstore/cached_point_test.go": [
+          "internal/backupstore/cached_point_test.go",
+          "daa9e8e3051623e4a6160a7ca84993a01e5d5eb272a2ad8375fa4e3614165d20"
+        ],
+        "source/iphonebackup/internal/backupstore/cancellation_test.go": [
+          "internal/backupstore/cancellation_test.go",
+          "3bab2da817b3da1040dbeeea7b6291dda8ccec1d208e7ea42f46480df8accc32"
+        ],
+        "source/iphonebackup/internal/backupstore/capacity_darwin.go": [
+          "internal/backupstore/capacity_darwin.go",
+          "da6eaacbcd0eca0d656c0bacfde4c6bd0778909871f2aa413bc59c9299cd572c"
+        ],
+        "source/iphonebackup/internal/backupstore/capacity_other.go": [
+          "internal/backupstore/capacity_other.go",
+          "28acf798b9a58ad217e64ec7a89abb664e8bb2b6cd02e3f03485c175abb96fef"
+        ],
+        "source/iphonebackup/internal/backupstore/clone_linux.go": [
+          "internal/backupstore/clone_linux.go",
+          "8a71b6cdce2890d25c5557ced4fe6fe34fa29a8bb28e8d3ddb23d60af82459b7"
+        ],
+        "source/iphonebackup/internal/backupstore/clone_other.go": [
+          "internal/backupstore/clone_other.go",
+          "4685605d01093e3e1aacbf7e19252a63932dbd16bb474c7be63b555777d48196"
+        ],
+        "source/iphonebackup/internal/backupstore/copy_progress_test.go": [
+          "internal/backupstore/copy_progress_test.go",
+          "9635fe7e912fb01445cfa7388821504a1f8d0acc9ae28d5b4199a5051c7f9a73"
+        ],
+        "source/iphonebackup/internal/backupstore/export_test.go": [
+          "internal/backupstore/export_test.go",
+          "3e45427807f0dfabd67592b2dc87337d3bdd36f62783f22144833e769a1a03ef"
+        ],
+        "source/iphonebackup/internal/backupstore/gc.go": [
+          "internal/backupstore/gc.go",
+          "d707857b9ce5eddd5d821da12296c1797a245895234f2cb1ab76018c92f18d58"
+        ],
+        "source/iphonebackup/internal/backupstore/gc_read_test.go": [
+          "internal/backupstore/gc_read_test.go",
+          "3a5df88f4cced9571ae49a1aa31781f5b8e36b30b29e310eb9ae19e40013c118"
+        ],
+        "source/iphonebackup/internal/backupstore/lease.go": [
+          "internal/backupstore/lease.go",
+          "5592a3d1f00c67f4b6f39403869fda494f34ef426a35aa68fb192bc3ce522447"
+        ],
+        "source/iphonebackup/internal/backupstore/metadata.go": [
+          "internal/backupstore/metadata.go",
+          "97ff0c7fb995105cbef949d91cac65dd65997b8b91e39993b666dad741f125d2"
+        ],
+        "source/iphonebackup/internal/backupstore/mount_linux.go": [
+          "internal/backupstore/mount_linux.go",
+          "936d46ac3ef4654142a93ccc18b8687ae4378c9ffebed872ee4eb10aaf200cfd"
+        ],
+        "source/iphonebackup/internal/backupstore/mount_other.go": [
+          "internal/backupstore/mount_other.go",
+          "9dc131599c2c1bc3f347019e2fa5b6b6a469526aa47191f54303e5ade5ae7098"
+        ],
+        "source/iphonebackup/internal/backupstore/recovery.go": [
+          "internal/backupstore/recovery.go",
+          "47bfe449d1070eccdb4e1270a6356355baa14f542b87739ec931b97a270a9f40"
+        ],
+        "source/iphonebackup/internal/backupstore/recycle.go": [
+          "internal/backupstore/recycle.go",
+          "a292954470afb0c4669dd608b52680d68a1e33cfe307c3be7d4e50ba89f5f5af"
+        ],
+        "source/iphonebackup/internal/backupstore/retention.go": [
+          "internal/backupstore/retention.go",
+          "9ae7c2d9aa62515969999fc6508f9326f853774ed9df9401287dbd1362040a76"
+        ],
+        "source/iphonebackup/internal/backupstore/review_test.go": [
+          "internal/backupstore/review_test.go",
+          "f7e8be8c8f0ef1b7450c43de87f279e6aff7348c09357642678ca79af48dda72"
+        ],
+        "source/iphonebackup/internal/backupstore/work_writer_test.go": [
+          "internal/backupstore/work_writer_test.go",
+          "4d378e8ad766982975328c62042b83d2006d25efa61cdc9cb860412e56ed86f7"
+        ],
+        "source/iphonebackup/internal/boundedio/buffer.go": [
+          "internal/boundedio/buffer.go",
+          "8a3fe04a0951f0a0d5090c7262692b453fdcd9a1600a642f64ddeeab214d62cf"
+        ],
+        "source/iphonebackup/internal/boundedio/buffer_test.go": [
+          "internal/boundedio/buffer_test.go",
+          "874bfc211c533da20d616e588ed491c000624d930438890b7f3f26fad7cbfaf4"
+        ],
+        "source/iphonebackup/internal/boundedio/hash.go": [
+          "internal/boundedio/hash.go",
+          "4becabde76c89864fab291ad5335f3ab144303678ded1fa7674f1c1f0dbfce52"
+        ],
+        "source/iphonebackup/internal/boundedio/lines.go": [
+          "internal/boundedio/lines.go",
+          "37ab02dbcc5be4d54aa779fb42323e8a087267c264aea58a4e4f64f7eb0fa134"
+        ],
+        "source/iphonebackup/internal/boundedio/lines_test.go": [
+          "internal/boundedio/lines_test.go",
+          "cf34fbe62a17ef6ca05f44d3833b6d4031aee47ad0dc1b308c278ec22282f31a"
+        ],
+        "source/iphonebackup/internal/buildinfo/buildinfo.go": [
+          "internal/buildinfo/buildinfo.go",
+          "4666e42f0c6e18272206f0fbb33bf3dee24602cd171e0a28746543c773d9d0a5"
+        ],
+        "source/iphonebackup/internal/buildinfo/buildinfo_test.go": [
+          "internal/buildinfo/buildinfo_test.go",
+          "95a075a6ca8f706de6ec1f94a09ef945dffd33b22055b73fb00208274b248ff4"
+        ],
+        "source/iphonebackup/internal/i18n/cmd/gencodes/main.go": [
+          "internal/i18n/cmd/gencodes/main.go",
+          "cf657d56f99e757eee7991afed47b02260ab75b019e8c7a7d833d23cbdca2c25"
+        ],
+        "source/iphonebackup/internal/i18n/cmd/gencodes/main_test.go": [
+          "internal/i18n/cmd/gencodes/main_test.go",
+          "3feaf45917a75f1f5f4db070151da4ff9c557a79b690292dd8e40b3b2e78ef1f"
+        ],
+        "source/iphonebackup/internal/i18n/codes_test.go": [
+          "internal/i18n/codes_test.go",
+          "a704264c10b48dbca2c87e8fb6497f545f22f4a4830ad222f2e6dbbea45e980e"
+        ],
+        "source/iphonebackup/internal/i18n/context_test.go": [
+          "internal/i18n/context_test.go",
+          "6bacd0ec10385c996eea89ccfe90c940cd860abe0a317e0185d62db7854a7ed6"
+        ],
+        "source/iphonebackup/internal/i18n/i18n_test.go": [
+          "internal/i18n/i18n_test.go",
+          "18c05229a290c42d9ad5f6b150a6c333ea0837971f46c6b27aff06847d9134ed"
+        ],
+        "source/iphonebackup/internal/i18n/locale_fixture_test.go": [
+          "internal/i18n/locale_fixture_test.go",
+          "c713844fc1543efc95d71ca1b702485faa59c0a5178a5d380d2a4733660312f0"
+        ],
+        "source/iphonebackup/internal/i18n/testdata/locale-cases.json": [
+          "internal/i18n/testdata/locale-cases.json",
+          "80ad9a92fd6a976b5df3e9bda1e74a14ca3b65721be9a36622d31e1ef486ad93"
+        ],
+        "source/iphonebackup/internal/notification/backup_outcome.go": [
+          "internal/notification/backup_outcome.go",
+          "70fa94d7fc098d097f68b56342bcd473f82d7d4b68391216c2063d4c2a8f38df"
+        ],
+        "source/iphonebackup/internal/persistence/atomicfile.go": [
+          "internal/persistence/atomicfile.go",
+          "7e8a97efcafa41bc6de6628df80e03cbcdeda71efe91db28a443f08176c9f3a0"
+        ],
+        "source/iphonebackup/internal/persistence/atomicfile_test.go": [
+          "internal/persistence/atomicfile_test.go",
+          "e03f6e93b4edd7de498bfd14aae0913d6440d581416ed652a576fa75607d2d62"
+        ],
+        "source/iphonebackup/internal/persistence/atomicroot.go": [
+          "internal/persistence/atomicroot.go",
+          "ca5a59c9579386d5c895a62f8df3e4ed2bee4acc355688e62e41cb6d5acc3e17"
+        ],
+        "source/iphonebackup/internal/persistence/atomicroot_legacy.go": [
+          "internal/persistence/atomicroot_legacy.go",
+          "9834b233e8189a28bb21f76f274d5e2a0492bf26f02f17f49696be3c223508fa"
+        ],
+        "source/iphonebackup/internal/persistence/atomicroot_test.go": [
+          "internal/persistence/atomicroot_test.go",
+          "3eb598d2fbaf596fd68d47167f9d71b96fe757ee7cdefe6b9f60250a6a3dbefe"
+        ],
+        "source/iphonebackup/internal/persistence/secrets.go": [
+          "internal/persistence/secrets.go",
+          "e92cf7e427cd9c19f812c889d960da9946842076352bc0694b5755a2a1083ad5"
+        ],
+        "source/iphonebackup/internal/persistence/secrets_test.go": [
+          "internal/persistence/secrets_test.go",
+          "9a4cf4134f182deb3e0d00bcfc49b23a5ffdbe249aa617793d047994ceb59b3f"
+        ],
+        "source/iphonebackup/third_party/patches/libimobiledevice/afc-return-after-receive-error.patch": [
+          "third_party/patches/libimobiledevice/afc-return-after-receive-error.patch",
+          "510fe3af34a7d6ca2560c05a33ca0594678d7e2315a7cef16118834c9fff49ce"
+        ],
+        "source/iphonebackup/third_party/patches/libimobiledevice/backup-activity-records.patch": [
+          "third_party/patches/libimobiledevice/backup-activity-records.patch",
+          "97c26e2377cbb98c31972171234a8e76813979482316b2157f72621fb724cd66"
+        ],
+        "source/iphonebackup/third_party/patches/netmuxd/heartbeat-reconnect-after-sleep.patch": [
+          "third_party/patches/netmuxd/heartbeat-reconnect-after-sleep.patch",
+          "27e2ec89125d3aa9ff44804a0bede18c2410aa94c3ea43e5f2f960c8d1f18b2a"
+        ],
+        "source/iphonebackup/third_party/patches/netmuxd/observability.patch": [
+          "third_party/patches/netmuxd/observability.patch",
+          "156d2a36dacf64b332cacad30d9050943eb5917ce1f1b879931468d2dd1ec0ef"
+        ],
+        "source/iphonebackup/third_party/patches/netmuxd/restore-helper-binaries.patch": [
+          "third_party/patches/netmuxd/restore-helper-binaries.patch",
+          "9242a837d24a01a87b3b83944e94ba9f1cc148e1dea8dc9db52663b41637c2e3"
+        ],
+        "source/iphonebackup/third_party/patches/usbmuxd2/client-disconnect-exception.patch": [
+          "third_party/patches/usbmuxd2/client-disconnect-exception.patch",
+          "800829d5ee8b74f94fd6736dcf1f8cce23098bb45cb3e13d221721fe3836b717"
+        ],
+        "source/iphonebackup/tools/ideviceassertion_protocol.c": [
+          "tools/ideviceassertion_protocol.c",
+          "160efde82e6e1ec5028eba5bce02c59850f699a326ac0c60d2e1ba503494c148"
+        ],
+        "source/iphonebackup/tools/ideviceassertion_protocol.h": [
+          "tools/ideviceassertion_protocol.h",
+          "a786ffac87d26596067f9b34874fd05f593644b5b0383924d57757c8e6723c6f"
+        ]
+      }
+    },
+    {
+      "name": "libheif-js",
+      "version": "1.23.5",
+      "url": "https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.5.tgz",
+      "sha256": "d0bfe7198bd624c524cef8ccf78e15ceb42683c87598c64c2e13ced0d8680932",
+      "files": {
+        "shared/webui/js/vendor/libheif-1.23.5/libheif-bundle.js": [
+          "libheif-wasm/libheif-bundle.js",
+          "074b2b55ef3de477ba9f794ca381f3f0324c1cba8c91b4af07395f39c22d54cc"
+        ]
+      }
+    }
+  ],
+  "copies": [
+    {
+      "from": "shared/webui",
+      "to": "source/iphonebackup/internal/app/webui"
+    }
+  ]
+}

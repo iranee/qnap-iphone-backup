@@ -1,0 +1,518 @@
+{
+  "format": "qnap-external-webui-v2",
+  "package_version": "1.0.0",
+  "asset_version": "1.0.0-20261213-native-1",
+  "application_license": "AGPL-3.0-only. The web interface is part of the iPhone Backup application and is released under the same licence as the backend; see LICENSE and NOTICE in the repository root. Third-party components keep their own licences, listed in third-party-notices.txt and shared/licenses.",
+  "modifications": [
+    "external Go backend adapter and session/CSRF handling",
+    "remove platform authentication bridges and runtime branding without removing third-party attribution",
+    "native device overview, USB pairing and Wi-Fi preparation",
+    "QTS shared-directory selection and storage initialization",
+    "group-scoped settings patches, backend-evidence connection recovery, unknown readings",
+    "retained multilingual UI and native login",
+    "historical point pin/unpin preview, manifest checks, one-use exports, strict revision and response isolation",
+    "selected historical point file-type browsing, search, fingerprint-bound pagination and leased read-only single-file downloads",
+    "QDK installer script ownership and execution permissions normalized on an isolated local build copy",
+    "QDK failure propagation corrected only in the isolated build copy; original pinned QDK source and reconstruction patch shipped in corresponding source archive",
+    "1.13: current and historical backup media gallery, bounded same-origin previews, visible phone overview entry, hidden unsupported functions, authentication-disabled local-management label, no default test password.",
+    "1.14: read-only device DCIM photos and videos; bounded local HEIC decoding; restored implemented backup operations; FS6-style shared-directory picker; media/pairing/write-operation exclusion; bundled decoder licenses and source archives.",
+    "1.15: accept HEVC images with Apple/MIAF compatibility brands; synchronize cache version without changing UI behavior.",
+    "1.16: use NAS USB trust and Wi-Fi preparation instructions in onboarding; acknowledge instructions without changing device state.",
+    "1.17: show image/video placeholders until decoded; keep gallery feedback in a fixed footer and retain visible results during asynchronous requests.",
+    "1.18: flatten native phone album filters and device information scrolling; distinguish iOS attachment diagnostic flags from application pairing; keep folder picker dimensions fixed with internal scrolling.",
+    "1.19: bounded reusable photo/video thumbnails, hidden source-validated JPEG cache with no file eviction, and wheel pagination at backup gallery boundaries.",
+    "1.191 WebUI: combine alternating receive/wait status runs in old and new task displays; retain original logs, measured progress, errors, boundaries and time ranges. Backend remains 1.19.",
+    "1.192 WebUI: rename system settings; move the application icon and version to a bottom-right footer; hide the local-management text while retaining authenticated account and mobile management controls. Backend remains 1.19."
+  ],
+  "third_party_notices": "shared/webui/third-party-notices.txt",
+  "source_root": "source/iphonebackup/internal/app/webui",
+  "distribution_root": "shared/webui",
+  "bidirectional_copy_verified": true,
+  "files": {
+    "app-version.json": {
+      "sha256": "705f5e244229493ee06e69f5af0b066b5d0aa1eb92548a8d1d98bd81953371ea",
+      "bytes": 20
+    },
+    "css/app.css": {
+      "sha256": "fa9babae24ab9f4e65f82e94f84e2beffc79a4837dada9cd2321dad6189394c9",
+      "bytes": 55872
+    },
+    "css/device-screen.css": {
+      "sha256": "fbc8099e5dd013d05f8afe6b7fd00fe8f787689839e2b871438db1ab55e57a5b",
+      "bytes": 10841
+    },
+    "css/history.css": {
+      "sha256": "55fbec50ae8dc6dbcc6f3a192cce06131641da8739c39f31df3133d6ffb9e0cb",
+      "bytes": 26912
+    },
+    "css/login.css": {
+      "sha256": "acaeef97ec25a375332cb1b7b39327be29fd14f8b880b9a6952b2b2c7dcfb799",
+      "bytes": 5820
+    },
+    "css/native-onboarding.css": {
+      "sha256": "c7e67a7263847ff353216b40edcfa9bafce225eff1b1df00d99bca4b843493b7",
+      "bytes": 3952
+    },
+    "css/notifications.css": {
+      "sha256": "f10fdac5cf1487d334b61910e48637ac665f686d43e7d557ba6435330b35f4ba",
+      "bytes": 13036
+    },
+    "css/onboarding.css": {
+      "sha256": "59b06c3885f252575184c5b712c3b9824312d29b8258f87bdd5443f01350ab27",
+      "bytes": 7726
+    },
+    "css/theme.css": {
+      "sha256": "f85a3f7f0a205127437609a9fade39f98ae1e73c5df626781ee5da850c1cf9c9",
+      "bytes": 3192
+    },
+    "css/workflow.css": {
+      "sha256": "da3a9061bea6e85abcc6f54efa011405c8e839958f25c1c2034c817a2cb4f321",
+      "bytes": 3164
+    },
+    "images/app-icon-192.png": {
+      "sha256": "b90c6a53b7e5040aefa4e1a1210ce4739749679d52f7f7f780a9578294c29af8",
+      "bytes": 28496
+    },
+    "images/app-icon-512.png": {
+      "sha256": "a495501d94f687a54447be9593d7cb3052f6b3f89ae7b757258d069b3fb73dce",
+      "bytes": 157115
+    },
+    "images/app-icon-maskable-512.png": {
+      "sha256": "a378e1b4faa76d01fe929fcd6695028877f3437641d9716e68ca51356ebba215",
+      "bytes": 132661
+    },
+    "images/apple-touch-icon.png": {
+      "sha256": "98e5783924173748c4316e6c1686b030149e86f3d5c55e99f06e3ea6f530bdea",
+      "bytes": 21749
+    },
+    "images/device-unknown.svg": {
+      "sha256": "92ff91cd6ca066b02625abb3455708a27a8f8c2c0525dd4d2ca1a27c18c3200a",
+      "bytes": 484
+    },
+    "images/device-wallpaper.jpg": {
+      "sha256": "45077fab1a23a117a59aa84cb7ee1f1f0b77c57e758cfab5c70560798ddb5f1b",
+      "bytes": 131037
+    },
+    "images/ic_ct_arrow_gotop.svg": {
+      "sha256": "12997fb6fedbebbde725305c57827f2f9239c64c8e97d057fe0336fd92e85e57",
+      "bytes": 247
+    },
+    "images/ic_folder.svg": {
+      "sha256": "b523b4e3ccefcc0a2de677db55355deb7531f8a42cae95388089ec8b092357f7",
+      "bytes": 260
+    },
+    "images/ic_ft_folder.svg": {
+      "sha256": "510a644bd5c3287c72d832fb67566b6693778b588e08287fcd384f8bfa4cc43a",
+      "bytes": 280
+    },
+    "images/ic_ft_nas.svg": {
+      "sha256": "1cc34c711fa5563731cb4071a20f71d231840a1d4d48408210113e0744b909e6",
+      "bytes": 526
+    },
+    "images/ipad-flat.svg": {
+      "sha256": "a9e82440d0ed522f950b7d04f5fd15f147caacc9a109cafe512060e3f4fd182c",
+      "bytes": 260584
+    },
+    "images/ipad-home.svg": {
+      "sha256": "0f22fc1587790dc311c574bcc85bb65dbc8660ab96314051def578af4182918f",
+      "bytes": 273519
+    },
+    "images/ipad-mini.svg": {
+      "sha256": "c84767783d96e7edd2a2ea1da120ca0b108a063519c880bce79a153bdbef2f5f",
+      "bytes": 261114
+    },
+    "images/iphone-backup-b-blue.svg": {
+      "sha256": "bdc26cbfa0aadd2527855e58bd3b1f54fc35687ff4d3adbb475014801ecd7eab",
+      "bytes": 9945
+    },
+    "images/iphone-duo.svg": {
+      "sha256": "2423884a7a2361320f4f76253393ebf1e733e1ea8d1f5506c18f1449664be69f",
+      "bytes": 262001
+    },
+    "images/iphone-home.svg": {
+      "sha256": "57dfa2df43ed54a7e6ab14452c937880481970f4a59b583bdcb1f25d15b0e5de",
+      "bytes": 278987
+    },
+    "images/iphone-island.svg": {
+      "sha256": "25877f5da2b1f0ad2f195ed4990294924fdbf0e1767c3672609f0e943f9ac89d",
+      "bytes": 264693
+    },
+    "images/iphone-notch.svg": {
+      "sha256": "b6470e248820e34760725b8ea01bf673e9de0ad498182c2cf0fcbf51a7d43984",
+      "bytes": 265350
+    },
+    "images/onboarding-step-backup.svg": {
+      "sha256": "7d383a3faf28aa3092479e76b89cb4927f481f1d5bbf326b26cb6886c930d456",
+      "bytes": 2296
+    },
+    "images/onboarding-step-trust.svg": {
+      "sha256": "5638ad1c86c4792c13a77b349dffeb8b6d4dc2de739d85a28ba14eccd099ad74",
+      "bytes": 1452
+    },
+    "images/onboarding-step-usb.svg": {
+      "sha256": "6336410d638e77f2b2a4f30e13509bb99bb68d065bf65c93f2f339d76c11befe",
+      "bytes": 1964
+    },
+    "images/ui-icons.svg": {
+      "sha256": "5118e0b7c2bf96e12f4473d888f77831c68b6fd0e578359d2d9aa74dd5faf2f5",
+      "bytes": 13510
+    },
+    "js/api.js": {
+      "sha256": "bdff7c47c3ba0aea168acaa3f37468b9968b05f21968d40f37b94b7ec4e08f57",
+      "bytes": 808
+    },
+    "js/app-search.js": {
+      "sha256": "6aeb767a2f4310b5292b4de1991ebf4cde0f1c5cc682c042b2037b8a1cc7e856",
+      "bytes": 6451
+    },
+    "js/app-update.js": {
+      "sha256": "dfc72d0f371c84f224b18302c877847b4ab9b80cb41564d3911e4902042a772c",
+      "bytes": 8780
+    },
+    "js/app.js": {
+      "sha256": "e439f5931e77c1c4b63de898029f8eb0bddf76bc0ad3d36cd501e762e9b83316",
+      "bytes": 72159
+    },
+    "js/backend-messages.js": {
+      "sha256": "19cde62382c44e00a4b60baf1dde3193401a69089823b7a525718c6c25abf763",
+      "bytes": 152995
+    },
+    "js/backup-handoff.js": {
+      "sha256": "aa115f22cdd75bb02c626c53b4ef987139fd1440242304318a35a73598d281a6",
+      "bytes": 9808
+    },
+    "js/backup-model.js": {
+      "sha256": "c5d0ea07c8324fcf265650dc85aa71802b01b15630f8f61ea9582d8cf610e49e",
+      "bytes": 10587
+    },
+    "js/catalog-content.js": {
+      "sha256": "01c15409722476d15f20f0a473f73f4bcc4d8d5e45e03d4e580c75fc892c1807",
+      "bytes": 33932
+    },
+    "js/catalog-core.js": {
+      "sha256": "f453a197b7e5ebcea3d237d79d64fb7f700533d7ceb8ae92328f8c40d46d049d",
+      "bytes": 80841
+    },
+    "js/catalog-native.js": {
+      "sha256": "2f574420d3e121907cd781cf81b0dc83373f33b3742d88381adc7d851efe863f",
+      "bytes": 63866
+    },
+    "js/catalog-next.js": {
+      "sha256": "80fad8ce519ab9784a1e4b27202de0a7987b057638b84f1c4f4026fb32bc2270",
+      "bytes": 52254
+    },
+    "js/catalog-task.js": {
+      "sha256": "2413b106448002c71f2f58b39535d4b993b3792e8ae7cf5ca58a63f5bd10e224",
+      "bytes": 93635
+    },
+    "js/common-i18n.js": {
+      "sha256": "ada97478448a93807b7fff7566a627a11a0261986778a31243098e8d14d8e21c",
+      "bytes": 8935
+    },
+    "js/connections.js": {
+      "sha256": "b1327050397dfe332d98cfea8c7b556cafe1531d2bfdca7c19453b8d8202a1d3",
+      "bytes": 16922
+    },
+    "js/content-binary.js": {
+      "sha256": "da54b486846cac51a2da73fbf98220031460591e106f4a0432df932400c9dc49",
+      "bytes": 2463
+    },
+    "js/content-requests.js": {
+      "sha256": "9d0eade0452aec854fd3a586bf9547dbda7f092fc4e9dd64b4625131b038552f",
+      "bytes": 1570
+    },
+    "js/content-scroll.js": {
+      "sha256": "1a58096d1d918990c1fee803ac59371b274cad9c723ceb3e0d47a4c5efc8cf01",
+      "bytes": 3251
+    },
+    "js/device-finishes.js": {
+      "sha256": "dece1009671e487da915f93ce51d532f170f1f0629173399d13faf4527ae59b0",
+      "bytes": 60558
+    },
+    "js/device-model-catalog.js": {
+      "sha256": "ea69cb5539709f55be0383c65bcd986b161cda12b8573b160f041dd16a69cfa9",
+      "bytes": 8885
+    },
+    "js/device-models.js": {
+      "sha256": "9122d079a99c18b8ca6f8a69bd5cc71e6520c4cc69f6806eaeefd9d24ba575ba",
+      "bytes": 1488
+    },
+    "js/device-presentation.js": {
+      "sha256": "88a697fc2a8abf500a71aa1b2ffd4753c713754f0b17e53fde2db04d81adb0bf",
+      "bytes": 8858
+    },
+    "js/diagnostics-view.js": {
+      "sha256": "f32e13e382c5cf71cfb11c8f8f5db2806b3051bce964bf84266dabd93507eee5",
+      "bytes": 41308
+    },
+    "js/edge-back.js": {
+      "sha256": "e459d7bad62d7b8581eeff671bb76979836fe9bb4502192c1b95eaf720170f30",
+      "bytes": 2445
+    },
+    "js/encryption-view.js": {
+      "sha256": "e4bee0a7750191a851dbe744425b43dc39662559c69516d33d2f7db8586b7b03",
+      "bytes": 17470
+    },
+    "js/focus.js": {
+      "sha256": "07a2207a8377c639deeddc550803545410012e931757f8c43534d4b3691bf311",
+      "bytes": 866
+    },
+    "js/history.js": {
+      "sha256": "885f389a90cb29b6fae0017c2bcd3822733af8588da552c02e87301a85fa8a69",
+      "bytes": 81280
+    },
+    "js/home-screen-preview.js": {
+      "sha256": "044698509165a38f07d39769fb6c3e02785553331c12db846c48547727edd800",
+      "bytes": 3711
+    },
+    "js/i18n.js": {
+      "sha256": "dc546d82f33ab88f7c48e25ebf1183d8fa905a041eb016cdae124d79a45d5d5d",
+      "bytes": 5888
+    },
+    "js/identity-error.js": {
+      "sha256": "6cd143f05c439948d3dd264407cbeb52239f5676f585c4904732605b1592c5cd",
+      "bytes": 319
+    },
+    "js/ios-app-icons.js": {
+      "sha256": "00996cc5812397108b17fd319bc46536fe266ba22a703576bca6672a5e9ae92a",
+      "bytes": 4859
+    },
+    "js/live-native-media.js": {
+      "sha256": "491841d454f53bf5042ebbde10bbbab85dff152026aebf2e1521246505c02264",
+      "bytes": 7826
+    },
+    "js/login.js": {
+      "sha256": "a708df3b5cf7f26c45148e04d5236ce4f0b016216dbc7885434ef6080eeb77a5",
+      "bytes": 1606
+    },
+    "js/media-viewer.js": {
+      "sha256": "1d53ced89bf32de3cd6f0459b6914411addfd16559e0774b18e7edee099e2207",
+      "bytes": 15313
+    },
+    "js/more.js": {
+      "sha256": "cef1b2ca85ef1c551e81c5249218b7086f8f85214fea01eaebe609100f6af7cc",
+      "bytes": 145353
+    },
+    "js/native-api.js": {
+      "sha256": "d6dd333ec2aef15c48895ceaf9e924af76eea0749ed2ce4a15dcafc3b4fdaef0",
+      "bytes": 114352
+    },
+    "js/native-heic-worker.js": {
+      "sha256": "84c0cbb3458ab24abcbd9bd893f19c4baa250a001d144bcebc2d03072d4814e6",
+      "bytes": 3460
+    },
+    "js/native-image.js": {
+      "sha256": "54ee5daf4ae6a5055e2e75d31ee14e4045535b575c27ab1db01efa9aa408e771",
+      "bytes": 2792
+    },
+    "js/native-operations.js": {
+      "sha256": "79d70887d99d0c1d593f77b1e0716cd0ec56a3211ff6b9f68cc8bf96b6aef21e",
+      "bytes": 14908
+    },
+    "js/native-platform.js": {
+      "sha256": "712050a63b221dc8d5d20f00956192d15d7cccdf8de8dd47a92adf9dfafdc9dc",
+      "bytes": 81741
+    },
+    "js/notifications-view.js": {
+      "sha256": "cf3579db6353b6f6ee90d8d24e1b48ab1956321cb5777fa5accb4f958af9a6cd",
+      "bytes": 23579
+    },
+    "js/notifications.js": {
+      "sha256": "a797b176e802a6a2e001afd8e0c4499c28fac858229071b1324a84427f0f505d",
+      "bytes": 21878
+    },
+    "js/onboarding.js": {
+      "sha256": "5a237408b1831caf5a80cb73abd7dd7792f99e83240b3a675baf378feb925274",
+      "bytes": 34016
+    },
+    "js/pinyin-data.js": {
+      "sha256": "8fe48657fedb8e504397e323d6f9864f7efd8b9c1e6d2ba07bdc4a2757270102",
+      "bytes": 44125
+    },
+    "js/post-restore.js": {
+      "sha256": "b94bab05c76c2a69589c5c7f1fe9662c6481bb5f5db500f482d94b4a016cda0d",
+      "bytes": 2716
+    },
+    "js/prepared-view.js": {
+      "sha256": "77ab44b276078270b15df22aaad0a1a71deaea3d821a1b446a4c5128bca523d6",
+      "bytes": 4022
+    },
+    "js/preview-cache.js": {
+      "sha256": "a6ab3875da37c7af9bfe4f9e0cba5304a20217669ade5447bc34a0706cc168f6",
+      "bytes": 5326
+    },
+    "js/qrcode.js": {
+      "sha256": "20e3928f9e782a7093adb7510d07413394682b04820a2a2a29bc4324cf28cae2",
+      "bytes": 14240
+    },
+    "js/restore-start.js": {
+      "sha256": "7ad91231e5ed813f50fc00e315431f4e5b12e371b3301ad4fe7f1ba5435f7845",
+      "bytes": 4913
+    },
+    "js/server-message.js": {
+      "sha256": "153d8c7a427d96cbaf649c48fa05561def247c51c54e5d2112279304b4afff40",
+      "bytes": 1081
+    },
+    "js/settings-view.js": {
+      "sha256": "45b02d1798360fa39ebbc6222511109fbcc0b2f847ebc6bb0c6f4aad1640b4b5",
+      "bytes": 6003
+    },
+    "js/storage-location.js": {
+      "sha256": "116e5d6c67aa9bc3b628ea73974d0ce6a4028a6d855723d31e47f58bec7fe604",
+      "bytes": 806
+    },
+    "js/task-attention.js": {
+      "sha256": "a12f5f676e7bb59612a48443e340d9cf64ffec0795473e2b661fc978d6de601c",
+      "bytes": 4437
+    },
+    "js/task-history.js": {
+      "sha256": "7247fcb54922fc044a71c2b3ffd6f51dd7644c58dafde637ada2c0f27e6178c1",
+      "bytes": 2793
+    },
+    "js/task-view.js": {
+      "sha256": "d77b86ad6507bbffcccb53af77bec0b54de40cbada25e14a03ddfcf224821ff4",
+      "bytes": 74164
+    },
+    "js/theme-bootstrap.js": {
+      "sha256": "47ff42fae80bbc60015ded3c861ebe16ddd1fb9a2be28831cd305072f7a479e9",
+      "bytes": 1523
+    },
+    "js/touch-guard.js": {
+      "sha256": "d91b9175eb695f3d0f0e84d37a7e9c1786f405509b61529c754546d168232c99",
+      "bytes": 2353
+    },
+    "js/ui.js": {
+      "sha256": "505d764c51b3d2c9280a2fa5bc27ec58e1031acd64b069b06be2cf62da252161",
+      "bytes": 14754
+    },
+    "js/vendor/libheif-1.23.5/libheif-bundle.js": {
+      "sha256": "074b2b55ef3de477ba9f794ca381f3f0324c1cba8c91b4af07395f39c22d54cc",
+      "bytes": 2044206
+    },
+    "js/vendor/libheif-1.23.5/LICENSE": {
+      "sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "bytes": 44366
+    },
+    "js/vendor/libheif-1.23.5/LICENSE-wrapper": {
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+      "bytes": 7652
+    },
+    "js/vendor/libheif-1.23.5/licenses/compiler-rt-CREDITS.txt": {
+      "sha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461",
+      "bytes": 1049
+    },
+    "js/vendor/libheif-1.23.5/licenses/compiler-rt-LICENSE.txt": {
+      "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+      "bytes": 16708
+    },
+    "js/vendor/libheif-1.23.5/licenses/dlmalloc.c.txt": {
+      "sha256": "de077adcccfc9fe18d91a4dc4d7bcc501156a9d28e982635c95931c763be7c96",
+      "bytes": 236444
+    },
+    "js/vendor/libheif-1.23.5/licenses/Emscripten-AUTHORS.txt": {
+      "sha256": "56f7df65203d4858dac19cafe3a84a8c49abaff56b67d32d2d463d5fef6e440b",
+      "bytes": 28933
+    },
+    "js/vendor/libheif-1.23.5/licenses/Emscripten-LICENSE.txt": {
+      "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
+      "bytes": 5093
+    },
+    "js/vendor/libheif-1.23.5/licenses/GPL-3.0.txt": {
+      "sha256": "0ae0485a5bd37a63e63603596417e4eb0e653334fa6c7f932ca3a0e85d4af227",
+      "bytes": 35148
+    },
+    "js/vendor/libheif-1.23.5/licenses/LGPL-3.0.txt": {
+      "sha256": "97628afebc60f026f5c2b25d7491c46a5c4ee61f693e7cfa07fbd2c03605979b",
+      "bytes": 7652
+    },
+    "js/vendor/libheif-1.23.5/licenses/libcxx-CREDITS.txt": {
+      "sha256": "054e099bf5954c8821b880f5751d2fbf221bf43cf7c57ac1c2c5ff6263d6d9c3",
+      "bytes": 4124
+    },
+    "js/vendor/libheif-1.23.5/licenses/libcxx-LICENSE.txt": {
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+      "bytes": 16703
+    },
+    "js/vendor/libheif-1.23.5/licenses/libcxxabi-CREDITS.txt": {
+      "sha256": "a259fff28a51623f14917dd68f97f3af7804984087ddc1bfd8196d08ebb75b83",
+      "bytes": 1660
+    },
+    "js/vendor/libheif-1.23.5/licenses/libcxxabi-LICENSE.txt": {
+      "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c",
+      "bytes": 16706
+    },
+    "js/vendor/libheif-1.23.5/licenses/libde265-COPYING.txt": {
+      "sha256": "02cc1585a20677992e0ba578fa692635dc193735f2691dc81de924b51c4e8020",
+      "bytes": 44339
+    },
+    "js/vendor/libheif-1.23.5/licenses/libde265-LGPL-3.0-or-later-notice.txt": {
+      "sha256": "01810f59b757ca00a898b869481ea776f8478d75a900868970f7d151fcf0c9ab",
+      "bytes": 794
+    },
+    "js/vendor/libheif-1.23.5/licenses/libheif-COPYING.txt": {
+      "sha256": "fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596",
+      "bytes": 44366
+    },
+    "js/vendor/libheif-1.23.5/licenses/libheif-CXX-wrapper-MIT.txt": {
+      "sha256": "5f5aa6b3beeee5b3ebc602f8c8b4121ec4b8aa2cb065a3707e00f573180e0d41",
+      "bytes": 1187
+    },
+    "js/vendor/libheif-1.23.5/licenses/libheif-Go-wrapper-MIT.txt": {
+      "sha256": "ccdd0b792ee19b5ae2b62667474ffe5d66fc966b362e9cf444903650f51642e5",
+      "bytes": 1242
+    },
+    "js/vendor/libheif-1.23.5/licenses/libheif-js-LICENSE.txt": {
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+      "bytes": 7652
+    },
+    "js/vendor/libheif-1.23.5/licenses/libheif-LGPL-3.0-or-later-notice.txt": {
+      "sha256": "c0acdafc58cf45f394ab796d279001f16b7748a3b74d63dab34574d95ac8a42f",
+      "bytes": 774
+    },
+    "js/vendor/libheif-1.23.5/licenses/libheif-wrappers-MIT.txt": {
+      "sha256": "e1f8039c86834820b18e54e3e04093d5ed795dd783a7a87da7bfaf0740f55d47",
+      "bytes": 1065
+    },
+    "js/vendor/libheif-1.23.5/licenses/musl-COPYRIGHT.txt": {
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+      "bytes": 6204
+    },
+    "js/vendor/libheif-1.23.5/sources.json": {
+      "sha256": "0cd5c10a0d46791abaf1ac79167e09f60a46f860bdff53e9c654ad9c051ebe29",
+      "bytes": 48037
+    },
+    "js/workflow.js": {
+      "sha256": "29ef10708ec3ddf36de1a6f4cd68df61b36103c5e5efb26f1145616d6fb60425",
+      "bytes": 33787
+    },
+    "login.html": {
+      "sha256": "bb54a6502a68764e9afd2d4f91041225ae1286e8d2624215d4b755552f0fa363",
+      "bytes": 5909
+    },
+    "manifest.webmanifest": {
+      "sha256": "968eb7e48aee441b0e014d6060a46142cd765186e7364d04e63e840d1e097517",
+      "bytes": 625
+    },
+    "next.html": {
+      "sha256": "79d297521e82fa884cf2c6ee990eebbb91d9d41a07e517d201f1262a12aed1ad",
+      "bytes": 1676
+    },
+    "notifications.html": {
+      "sha256": "a0153372553f590691dd43277e826321dff44aa303e2c6841c76b1bc13edc48d",
+      "bytes": 8859
+    },
+    "onboarding.html": {
+      "sha256": "e859efbcba4183355c332f5893dc21669e4052202ec121d2fc6e0ee1ffe6f718",
+      "bytes": 9797
+    },
+    "third-party-notices.txt": {
+      "sha256": "dbfdf8f6840508a9ea694af068f285108bdef210b687583fab5a6d0e2caa303f",
+      "bytes": 120029
+    },
+    "ui-messages.json": {
+      "sha256": "a35889519184377cbb75d990dcc971c7b3a658c22462bc4427247f204cd58c39",
+      "bytes": 149242
+    }
+  },
+  "webui_version": "1.0.0"
+}

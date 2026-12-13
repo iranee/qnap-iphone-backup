@@ -1,0 +1,79 @@
+{
+  "usbmuxd": {
+    "name": "usbmuxd",
+    "url": "https://codeload.github.com/libimobiledevice/usbmuxd/tar.gz/79c8b38d1488a6b07e1e68f39d8caec3f1a45622",
+    "archive": "usbmuxd.tar.gz",
+    "sha256": "a4312626468a2c65850fda68191d461873a47bff79f05d82bea7c17e73e535eb",
+    "ref": "79c8b38d1488a6b07e1e68f39d8caec3f1a45622"
+  },
+  "libplist": {
+    "name": "libplist",
+    "url": "https://codeload.github.com/libimobiledevice/libplist/tar.gz/32428abacb909988e8e960a8845a6430b17b6a60",
+    "archive": "libplist.tar.gz",
+    "sha256": "2f979e317ebbbfb0f2e850475f106c326df65d63d8d6bcc02076083ecae64478",
+    "ref": "32428abacb909988e8e960a8845a6430b17b6a60"
+  },
+  "libusb": {
+    "name": "libusb",
+    "url": "https://codeload.github.com/libusb/libusb/tar.gz/refs/tags/v1.0.26",
+    "archive": "libusb.tar.gz",
+    "sha256": "a09bff99c74e03e582aa30759cada218ea8fa03580517e52d463c59c0b25e240",
+    "ref": "v1.0.26"
+  },
+  "libimobiledevice-glue": {
+    "name": "libimobiledevice-glue",
+    "url": "https://codeload.github.com/libimobiledevice/libimobiledevice-glue/tar.gz/da770a7687f35fbb981db4d7b47b1b032cd5c2c7",
+    "archive": "libimobiledevice-glue.tar.gz",
+    "ref": "da770a7687f35fbb981db4d7b47b1b032cd5c2c7",
+    "sha256": "6fb173c3c9ea9a4a21f9362a9eee7660f68f0aecc9d59251726f3ae4b39a26b6"
+  },
+  "libusbmuxd": {
+    "name": "libusbmuxd",
+    "url": "https://codeload.github.com/libimobiledevice/libusbmuxd/tar.gz/93eb168bf6b07472d17781328c21df0c60300524",
+    "archive": "libusbmuxd.tar.gz",
+    "ref": "93eb168bf6b07472d17781328c21df0c60300524",
+    "sha256": "cde522a4f9370b4f7cc4bdb5bc60c6c4c34d9a1b0707d0b542612a8daa6b39af"
+  },
+  "libtatsu": {
+    "name": "libtatsu",
+    "url": "https://codeload.github.com/libimobiledevice/libtatsu/tar.gz/60a39f36d719344360ec2e87563ed43f61f0530f",
+    "archive": "libtatsu.tar.gz",
+    "ref": "60a39f36d719344360ec2e87563ed43f61f0530f",
+    "sha256": "77e4ce4214b4b0d967bbea4ece204181e017cda7cbc3d2aac314c1fbb1ef9f14"
+  },
+  "libimobiledevice": {
+    "name": "libimobiledevice",
+    "url": "https://codeload.github.com/libimobiledevice/libimobiledevice/tar.gz/fa0f79190142bc309307967c058f89c1b36eb6b8",
+    "archive": "libimobiledevice.tar.gz",
+    "ref": "fa0f79190142bc309307967c058f89c1b36eb6b8",
+    "sha256": "66de8b4a77f5b54d35780471ecfc89d8e38d0781c9fb5190e0a44bb5de7d3b30"
+  },
+  "libgeneral": {
+    "name": "libgeneral",
+    "url": "https://codeload.github.com/tihmstar/libgeneral/tar.gz/81e4636784f1bc3fda6a90911fc15bf529975577",
+    "archive": "libgeneral.tar.gz",
+    "ref": "81e4636784f1bc3fda6a90911fc15bf529975577",
+    "sha256": "afdb4e58495d6791de65e4f9babe9e0af56e855b1a0fc417850651a99953e8ea"
+  },
+  "usbmuxd2": {
+    "name": "usbmuxd2",
+    "url": "https://codeload.github.com/tihmstar/usbmuxd2/tar.gz/744c46fc7faf61ed87b38bc97b1ac793d50e163d",
+    "archive": "usbmuxd2.tar.gz",
+    "ref": "744c46fc7faf61ed87b38bc97b1ac793d50e163d",
+    "sha256": "a2a422005dd0060cc57a6b9876fd96116772cc95f58728ffe3b40f9053814ba6"
+  },
+  "netmuxd": {
+    "name": "netmuxd",
+    "url": "https://codeload.github.com/jkcoxson/netmuxd/tar.gz/ac8da97420c2ab1f05efcf62b3c7aa0f9c596336",
+    "archive": "netmuxd.tar.gz",
+    "ref": "ac8da97420c2ab1f05efcf62b3c7aa0f9c596336",
+    "sha256": "47b996394dfd4c35054b56f9ee3f75cb21bcdde7657ea03453df86aa612bd61b"
+  },
+  "sqlite": {
+    "name": "sqlite",
+    "url": "https://sqlite.org/2025/sqlite-amalgamation-3500400.zip",
+    "archive": "sqlite.zip",
+    "ref": "3.50.4",
+    "sha256": "1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032"
+  }
+}

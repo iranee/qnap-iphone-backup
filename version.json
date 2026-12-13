@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "published_at": "2026-12-13T00:00:00Z",
+  "release_url": "https://github.com/iranee/qnap-iphone-backup/releases/tag/v1.0.0",
+  "release_notes": "占位内容，发布前必须替换：这里写本版更新说明；published_at 改成实际发布时间；hot_update 里的 sha256 和 size 目前是占位值，要换成热更新包的真实值。",
+  "downloads": {
+    "x86_64": "https://github.com/iranee/qnap-iphone-backup/releases/download/v1.0.0/iPhoneBackup_1.0.0_x86_64.qpkg"
+  },
+  "hot_update": {
+    "x86_64": {
+      "url": "https://github.com/iranee/qnap-iphone-backup/releases/download/v1.0.0/iPhoneBackup_1.0.0_x86_64_hot.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 1,
+      "from": "1.0.0"
+    }
+  }
+}
