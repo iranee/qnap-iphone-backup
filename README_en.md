@@ -20,7 +20,7 @@ A QPKG that backs up iPhones and iPads to a QNAP NAS. After installation, open t
 * **Browse in the browser.** View photos, videos, messages, notes, call history, calendar, reminders, Safari, apps and files. HEIC photos display without conversion. Encrypted backups can be browsed after entering the password.
 * **Device information.** When the phone is connected, the console shows its iOS version, storage and battery level without running a backup.
 * **Download.** Download a full backup of any version to a computer, unpack it, and open it with Finder or Apple Devices.
-* **Restore to device.** Experimental and off by default. Restoring overwrites the data currently on the device.
+* **Restore to device.** Restoring overwrites the data currently on the device.
 * **Job history.** Every job has a record and a log. A running backup can be stopped at any time.
 * **Notifications.** Send a message when a backup succeeds or fails, by email (SMTP), WeCom group bot, Bark or a custom webhook.
 * **Backup location.** Pick a QTS shared folder. Each device gets its own directory. Removing a device from the console stops its jobs and hides it. Existing backups and settings are kept.
