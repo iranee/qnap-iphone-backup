@@ -62,6 +62,7 @@
     <td align="center"><img src="screenshots/PC6.png" width="320"></td>
   </tr>
 </table>
+
 ## 安装
 
 1. 在 [Releases](https://github.com/iranee/qnap-iphone-backup/releases) 下载最新的 `.qpkg` 文件。
@@ -141,6 +142,16 @@ qnap-iphone-backup/
 ## 更新
 
 新版本发布在 [Releases](https://github.com/iranee/qnap-iphone-backup/releases)，下载后在 App Center 中手动安装即可。更新内容见 [CHANGELOG.md](CHANGELOG.md)。根目录的 `version.json` 记录最新版本信息，格式见 [docs/UPDATE.md](docs/UPDATE.md)。
+
+
+
+## 交流群
+* 群名称： openlist for QNAP QQ群号： 529743094
+* 可以交流各种QNAP技术、技巧、问题。
+<img src="https://raw.githubusercontent.com/iranee/qnap-openlist-webdav/main/qq-group.jpg" alt="QQ GRPUP" width="500"/>
+
+## Starchart
+![Star History Chart](https://api.star-history.com/svg?repos=iranee/qnap-iphone-backup&type=Date)
 
 ## 许可证与第三方组件
 
