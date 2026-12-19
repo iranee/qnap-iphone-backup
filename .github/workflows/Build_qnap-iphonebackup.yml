@@ -6,7 +6,12 @@ on:
       version:
         description: '应用版本：须与 qpkg.cfg 的 QPKG_VER 一致；默认填写当前版本，留空则取 qpkg.cfg 里的值'
         required: false
-        default: '1.0.0'
+        default: '1.1.0'
+        type: string
+      hot_from:
+        description: '可以直接热更新到这一版的最低版本，写进 version.json 的 from；取法见 docs/UPDATE.md'
+        required: false
+        default: '1.1.0'
         type: string
 
 permissions:
@@ -32,6 +37,7 @@ jobs:
         id: version
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
+          HOT_FROM: ${{ inputs.hot_from }}
         run: |
           python3 - <<'PY'
           import datetime, os, re, subprocess
@@ -42,10 +48,14 @@ jobs:
           version = os.environ.get('REQUESTED_VERSION', '').strip() or found[0]
           if version != found[0]:
               raise SystemExit(f'填写的版本 {version} 与 qpkg.cfg 的 QPKG_VER {found[0]} 不一致，请先改 qpkg.cfg')
+          hot_from = os.environ.get('HOT_FROM', '').strip() or version
+          number = lambda value: ([int(part) for part in value.split('.')] + [0] * 8)[:8]
+          if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)*', hot_from) or number(hot_from) > number(version):
+              raise SystemExit(f'热更新的最低版本 {hot_from} 应当是不高于 {version} 的点分数字')
           commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           date = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
-              stream.write(f'version={version}\ntag=v{version}\ncommit={commit}\ndate={date}\n')
+              stream.write(f'version={version}\ntag=v{version}\ncommit={commit}\ndate={date}\nhot_from={hot_from}\n')
           PY
       - name: 准备 Go 1.27.4
         run: |
@@ -55,8 +65,8 @@ jobs:
           mkdir "$RUNNER_TEMP/go-root"
           tar -xzf "$GO_TAR" -C "$RUNNER_TEMP/go-root"
           printf '%s\n' "$RUNNER_TEMP/go-root/go/bin" >> "$GITHUB_PATH"
-      - name: 取回上游原样文件
-        run: python3 tools/fetch-upstream.py
+      - name: 准备内嵌网页镜像
+        run: cp -R shared/webui source/iphonebackup/internal/app/webui
       - name: 编译 Go 主程序
         working-directory: source/iphonebackup
         env:
@@ -114,6 +124,7 @@ jobs:
           TMPDIR="$RUNNER_TEMP" sh build.sh
           (cd build && sha256sum --check SHA256SUMS)
           test -s "build/iPhoneBackup_${BUILD_VERSION}_x86_64.qpkg"
+          test -s "build/iPhoneBackup_${BUILD_VERSION}_x86_64_hot.tar.gz"
       - name: 从 CHANGELOG.md 取本版说明
         env:
           NOTES_VERSION: ${{ steps.version.outputs.version }}
@@ -131,13 +142,29 @@ jobs:
                     '需要 QTS ' + minimum + ' 或更高版本。安装前请用 `SHA256SUMS` 核对文件。')
           Path('build/release-notes.md').write_text((body + '\n\n' if body else '') + footer + '\n', encoding='utf-8')
           PY
+      - name: 生成更新清单 version.json
+        env:
+          HOT_FROM: ${{ steps.version.outputs.hot_from }}
+        run: |
+          python3 tools/make-version-json.py --from "$HOT_FROM"
+          {
+            echo '## 更新清单 version.json'
+            echo
+            echo '这一版公开、附件确认能下载之后，用下面的内容替换仓库根目录的 `version.json`。'
+            echo
+            echo '```json'
+            cat build/version.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: qnap-iphonebackup-${{ steps.version.outputs.version }}
           path: |
             build/iPhoneBackup_${{ steps.version.outputs.version }}_x86_64.qpkg
+            build/iPhoneBackup_${{ steps.version.outputs.version }}_x86_64_hot.tar.gz
             build/SHA256SUMS
             build/release-notes.md
+            build/version.json
           if-no-files-found: error
           retention-days: 14
 
@@ -195,6 +222,7 @@ jobs:
           PY
           gh release create "$RELEASE_TAG" \
             "iPhoneBackup_${RELEASE_VERSION}_x86_64.qpkg" \
+            "iPhoneBackup_${RELEASE_VERSION}_x86_64_hot.tar.gz" \
             SHA256SUMS \
             --target "$RELEASE_COMMIT" --title "$RELEASE_TAG" \
             --notes-file release-notes.md --draft
