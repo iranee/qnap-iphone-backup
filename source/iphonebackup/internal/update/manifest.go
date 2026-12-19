@@ -4,9 +4,11 @@
 package update
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -38,6 +40,8 @@ const (
 	maxVersionSegments       = 8
 	maxSegmentDigits         = 9
 	installedVersionMaxBytes = 4 << 10
+	SourceConfigName         = "update-source.json"
+	maxSourceConfigBytes     = 8 << 10
 )
 
 var (
@@ -63,7 +67,8 @@ type Config struct {
 	// AllowedHosts 是下载热更新包（含重定向）允许的主机；带端口的条目要求端口一致。
 	AllowedHosts []string
 	// Client 是发起请求用的客户端；重定向策略由本包覆盖。
-	Client *http.Client
+	Client    *http.Client
+	LocalTest bool
 }
 
 // DefaultConfig 返回使用正式地址的配置。
@@ -85,6 +90,75 @@ func (c Config) normalized() Config {
 		c.Client = defaultHTTPClient
 	}
 	return c
+}
+
+func LoadConfig(root string, fallback Config) (Config, error) {
+	if root == "" {
+		return fallback.normalized(), nil
+	}
+	file, err := os.Open(filepath.Join(root, SourceConfigName))
+	if errors.Is(err, os.ErrNotExist) {
+		return fallback.normalized(), nil
+	}
+	if err != nil {
+		return Config{}, fmt.Errorf("read %s: %w", SourceConfigName, err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxSourceConfigBytes+1))
+	if err != nil {
+		return Config{}, fmt.Errorf("read %s: %w", SourceConfigName, err)
+	}
+	if trimmed := bytes.TrimSpace(data); len(data) > maxSourceConfigBytes || !utf8.Valid(data) || len(trimmed) == 0 || trimmed[0] != '{' {
+		return Config{}, invalidf("%s is too large or not valid UTF-8", SourceConfigName)
+	}
+	var source struct {
+		ManifestURL   string   `json:"manifest_url"`
+		ReleasePrefix string   `json:"release_prefix"`
+		AllowedHosts  []string `json:"allowed_hosts"`
+		LocalTest     bool     `json:"local_test"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&source); err != nil {
+		return Config{}, invalidf("%s is not valid configuration: %v", SourceConfigName, err)
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return Config{}, invalidf("%s contains trailing content", SourceConfigName)
+	}
+	cfg := Config{ManifestURL: source.ManifestURL, ReleasePrefix: source.ReleasePrefix, AllowedHosts: source.AllowedHosts, LocalTest: source.LocalTest, Client: fallback.Client}.normalized()
+	target, err := cfg.sourceURL(cfg.ManifestURL)
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.LocalTest {
+		if source.ManifestURL == "" || source.ReleasePrefix == "" {
+			return Config{}, invalidf("local test requires manifest_url and release_prefix")
+		}
+		cfg.AllowedHosts = []string{target.Host}
+	}
+	if !strings.HasSuffix(cfg.ReleasePrefix, "/") {
+		return Config{}, invalidf("release_prefix must end with a slash")
+	}
+	if err := validateReleaseURL(cfg.ReleasePrefix, cfg, false); err != nil {
+		return Config{}, err
+	}
+	prefix, err := cfg.sourceURL(cfg.ReleasePrefix)
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.LocalTest && !sameOrigin(target, prefix) {
+		return Config{}, invalidf("local test manifest and packages must have the same origin")
+	}
+	if len(cfg.AllowedHosts) > 32 || !hostAllowed(prefix, cfg.AllowedHosts) {
+		return Config{}, invalidf("release host is not in allowed_hosts")
+	}
+	for _, host := range cfg.AllowedHosts {
+		parsed, err := url.Parse("https://" + host)
+		if host == "" || len(host) > maxURLBytes || err != nil || parsed.Host != host || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return Config{}, invalidf("allowed_hosts contains an invalid host")
+		}
+	}
+	return cfg, nil
 }
 
 // HotUpdate 是某个架构的热更新包描述。
@@ -150,7 +224,7 @@ func ParseManifest(data []byte, cfg Config) (*Manifest, error) {
 		}
 	}
 	if raw.ReleaseURL != "" {
-		if err := validateReleaseURL(raw.ReleaseURL, cfg.ReleasePrefix, false); err != nil {
+		if err := validateReleaseURL(raw.ReleaseURL, cfg, false); err != nil {
 			return nil, fmt.Errorf("release_url: %w", err)
 		}
 	}
@@ -169,7 +243,7 @@ func ParseManifest(data []byte, cfg Config) (*Manifest, error) {
 		if !validArchName(arch) {
 			return nil, invalidf("downloads has an invalid architecture name")
 		}
-		if err := validateReleaseURL(link, cfg.ReleasePrefix, true); err != nil {
+		if err := validateReleaseURL(link, cfg, true); err != nil {
 			return nil, fmt.Errorf("downloads.%s: %w", arch, err)
 		}
 		manifest.Downloads[arch] = link
@@ -179,7 +253,7 @@ func ParseManifest(data []byte, cfg Config) (*Manifest, error) {
 			return nil, invalidf("hot_update has an invalid architecture name")
 		}
 		hot := HotUpdate{URL: entry.URL, SHA256: entry.SHA256, Size: entry.Size, From: entry.From}
-		if err := validateHotUpdate(hot, cfg.ReleasePrefix); err != nil {
+		if err := validateHotUpdate(hot, cfg); err != nil {
 			return nil, fmt.Errorf("hot_update.%s: %w", arch, err)
 		}
 		manifest.HotUpdate[arch] = hot
@@ -187,8 +261,8 @@ func ParseManifest(data []byte, cfg Config) (*Manifest, error) {
 	return manifest, nil
 }
 
-func validateHotUpdate(hot HotUpdate, prefix string) error {
-	if err := validateReleaseURL(hot.URL, prefix, true); err != nil {
+func validateHotUpdate(hot HotUpdate, cfg Config) error {
+	if err := validateReleaseURL(hot.URL, cfg, true); err != nil {
 		return err
 	}
 	if !validSHA256(hot.SHA256) {
@@ -227,8 +301,8 @@ func validSHA256(value string) bool {
 	return true
 }
 
-// validateReleaseURL 要求链接是 https、以约定前缀开头，并且不含会改变实际指向的写法。
-func validateReleaseURL(raw, prefix string, download bool) error {
+func validateReleaseURL(raw string, cfg Config, download bool) error {
+	prefix := cfg.ReleasePrefix
 	if raw == "" || len(raw) > maxURLBytes {
 		return invalidf("URL is empty or too long")
 	}
@@ -241,12 +315,24 @@ func validateReleaseURL(raw, prefix string, download bool) error {
 	if download {
 		required = prefix + "download/"
 	}
-	if !strings.HasPrefix(prefix, "https://") || !strings.HasPrefix(raw, required) {
+	if !strings.HasPrefix(raw, required) {
 		return invalidf("URL is outside the allowed release location")
 	}
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
-		return invalidf("URL is not a plain https address")
+	if _, err := cfg.sourceURL(prefix); err != nil {
+		return err
+	}
+	target, err := cfg.sourceURL(raw)
+	if err != nil {
+		return err
+	}
+	if cfg.LocalTest {
+		manifest, err := cfg.sourceURL(cfg.ManifestURL)
+		if err != nil {
+			return err
+		}
+		if !sameOrigin(manifest, target) {
+			return invalidf("local test manifest and packages must have the same origin")
+		}
 	}
 	rest := raw[len(required):]
 	if !download {

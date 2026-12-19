@@ -202,7 +202,9 @@
     "api.import_device_removed": "This device has been removed. Remove it completely before importing.",
     "api.import_already_here": "This device is already using this folder.",
     "api.import_failed": "The import did not finish. Nothing was changed.",
-    "api.import_done": "Imported. The backup files stay where they are."
+    "api.import_done": "Imported. The backup files stay where they are.",
+    "api.network_access_lan_only": "This app only accepts connections from the local network. Open it from your home network, or allow internet access in Settings → Access range.",
+    "api.app_updating": "The app is being updated. Retry in about a minute."
   },
   "zh-CN": {
     "api.operation_failed": "操作未能完成，请重试或查看服务日志。",
@@ -407,6 +409,8 @@
     "api.import_device_removed": "这台设备已被移除，请先彻底移除后再导入。",
     "api.import_already_here": "这台设备已经在用这个文件夹了。",
     "api.import_failed": "导入没有完成，原有内容没有改动。",
-    "api.import_done": "已导入，备份文件留在原位置。"
+    "api.import_done": "已导入，备份文件留在原位置。",
+    "api.network_access_lan_only": "已设为仅局域网访问。请在家里的网络中打开，或在“设置 → 访问范围”里改为允许外网访问。",
+    "api.app_updating": "应用正在更新，请一分钟后再试。"
   }
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -181,6 +182,9 @@ func TestCompareVersions(t *testing.T) {
 		{"1.228.1", "1.228", 1},
 		{"1.228", "1.228.1", -1},
 		{"1.9", "1.10", -1},
+		{"1.1", "1.0.0", 1},
+		{"1.1", "1.0.1", 1},
+		{"1.1", "1.1.0", 0},
 		{"2", "1.999", 1},
 		{"1.0228", "1.228", 0},
 		{"", "0", 0},
@@ -568,5 +572,666 @@ func TestHostAllowedNormalizesDefaultPort(t *testing.T) {
 		if got := hostAllowed(parsed, allowed); got != want {
 			t.Errorf("hostAllowed(%q) = %v, want %v", raw, got, want)
 		}
+	}
+}
+
+func writeUpdateSourceConfig(t *testing.T, data []byte) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, SourceConfigName), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func assertUpdateConfig(t *testing.T, got, want Config) {
+	t.Helper()
+	if got.ManifestURL != want.ManifestURL || got.ReleasePrefix != want.ReleasePrefix ||
+		strings.Join(got.AllowedHosts, ",") != strings.Join(want.AllowedHosts, ",") ||
+		got.LocalTest != want.LocalTest || got.Client != want.Client {
+		t.Fatalf("config = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadConfigDefaultSourceFile(t *testing.T) {
+	if SourceConfigName != "update-source.json" {
+		t.Fatalf("source config name = %q", SourceConfigName)
+	}
+	// Go 测试的工作目录是 internal/update；四级上移到 iPhoneBackup。
+	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "shared"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, SourceConfigName)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read real default config %s: %v", path, err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatalf("default config %s: %v", path, err)
+	}
+	if len(fields) != 4 || fields["manifest_url"] != DefaultManifestURL ||
+		fields["release_prefix"] != DefaultReleasePrefix || fields["local_test"] != false {
+		t.Fatalf("default JSON fields in %s = %+v", path, fields)
+	}
+	hosts, ok := fields["allowed_hosts"].([]any)
+	wantHosts := DefaultAllowedHosts()
+	if !ok || len(hosts) != len(wantHosts) {
+		t.Fatalf("default JSON allowed_hosts = %#v", fields["allowed_hosts"])
+	}
+	for i, host := range hosts {
+		if host != wantHosts[i] {
+			t.Fatalf("default JSON allowed_hosts[%d] = %v, want %q", i, host, wantHosts[i])
+		}
+	}
+	client := &http.Client{Timeout: time.Second}
+	fallback := Config{ManifestURL: "https://fallback.example.test/version.json", LocalTest: true, Client: client}
+	cfg, err := LoadConfig(root, fallback)
+	if err != nil {
+		t.Fatalf("LoadConfig(%s): %v", root, err)
+	}
+	want := DefaultConfig()
+	want.Client = client
+	assertUpdateConfig(t, cfg, want)
+}
+
+func TestLoadConfigMissingUsesFallback(t *testing.T) {
+	client := &http.Client{Timeout: time.Second}
+	custom := Config{
+		ManifestURL: "http://127.0.0.1:8123/version.json", ReleasePrefix: "http://127.0.0.1:8123/releases/",
+		AllowedHosts: []string{"127.0.0.1:8123"}, LocalTest: true, Client: client,
+	}
+	for _, root := range []string{"", t.TempDir()} {
+		for _, test := range []struct {
+			name     string
+			fallback Config
+			want     Config
+		}{
+			{"zero value", Config{}, DefaultConfig()},
+			{"custom local source", custom, custom},
+			{"partial fallback", Config{Client: client}, Config{
+				ManifestURL: DefaultManifestURL, ReleasePrefix: DefaultReleasePrefix,
+				AllowedHosts: DefaultAllowedHosts(), Client: client,
+			}},
+		} {
+			t.Run(filepath.Base(root)+"/"+test.name, func(t *testing.T) {
+				cfg, err := LoadConfig(root, test.fallback)
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertUpdateConfig(t, cfg, test.want)
+			})
+		}
+	}
+}
+
+func TestLoadConfigAcceptsValidJSON(t *testing.T) {
+	client := &http.Client{Timeout: time.Second}
+	fallback := Config{
+		ManifestURL: "https://fallback.example.test/version.json", ReleasePrefix: "https://fallback.example.test/releases/",
+		AllowedHosts: []string{"fallback.example.test"}, LocalTest: true, Client: client,
+	}
+	production := DefaultConfig()
+	production.Client = client
+	custom := Config{
+		ManifestURL: "https://updates.example.test/version.json", ReleasePrefix: "https://updates.example.test/releases/",
+		AllowedHosts: []string{"updates.example.test:443"}, Client: client,
+	}
+	for _, test := range []struct {
+		name string
+		data []byte
+		want Config
+	}{
+		{"empty object uses production not fallback", []byte(`{}`), production},
+		{"exact 8 KiB", []byte(`{}` + strings.Repeat(" ", (8<<10)-2)), production},
+		{"custom production source", encodeManifest(t, map[string]any{
+			"manifest_url": custom.ManifestURL, "release_prefix": custom.ReleasePrefix,
+			"allowed_hosts": custom.AllowedHosts, "local_test": false,
+		}), custom},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, err := LoadConfig(writeUpdateSourceConfig(t, test.data), fallback)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertUpdateConfig(t, cfg, test.want)
+		})
+	}
+}
+
+func TestLoadConfigRejectsInvalidJSONWithoutFallback(t *testing.T) {
+	for name, data := range map[string][]byte{
+		"empty":                    nil,
+		"whitespace only":          []byte(" \r\n\t"),
+		"malformed":                []byte(`{"manifest_url":`),
+		"unknown field":            []byte(`{"unexpected":true}`),
+		"second object":            []byte(`{} {}`),
+		"trailing garbage":         []byte(`{} trailing`),
+		"array":                    []byte(`[]`),
+		"null":                     []byte(`null`),
+		"string":                   []byte(`"source"`),
+		"number":                   []byte(`42`),
+		"boolean":                  []byte(`true`),
+		"invalid UTF-8":            []byte("{\"manifest_url\":\"https://example.test/\xff\"}"),
+		"over 8 KiB":               []byte(`{}` + strings.Repeat(" ", (8<<10)-1)),
+		"wrong manifest type":      []byte(`{"manifest_url":1}`),
+		"wrong release type":       []byte(`{"release_prefix":false}`),
+		"wrong hosts type":         []byte(`{"allowed_hosts":"github.com"}`),
+		"wrong host element":       []byte(`{"allowed_hosts":[1]}`),
+		"wrong local_test type":    []byte(`{"local_test":"true"}`),
+		"production HTTP source":   []byte(`{"manifest_url":"http://127.0.0.1:8123/version.json"}`),
+		"production HTTP prefix":   []byte(`{"release_prefix":"http://github.com/iranee/qnap-iphone-backup/releases/"}`),
+		"prefix missing slash":     []byte(`{"release_prefix":"https://github.com/iranee/qnap-iphone-backup/releases"}`),
+		"release host not allowed": []byte(`{"release_prefix":"https://updates.example.test/releases/"}`),
+		"invalid allowed host":     []byte(`{"allowed_hosts":["github.com","example.test/path"]}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := LoadConfig(writeUpdateSourceConfig(t, data), DefaultConfig())
+			if !errors.Is(err, ErrInvalid) {
+				t.Errorf("LoadConfig = %+v, %v; want ErrInvalid, not fallback", cfg, err)
+			}
+			assertUpdateConfig(t, cfg, Config{})
+		})
+	}
+}
+
+func TestLoadConfigLocalURLPolicy(t *testing.T) {
+	// 这里只解析 URL；绝不连接列出的私网、公网或 DNS 地址。
+	for _, test := range []struct {
+		name string
+		base string
+		want bool
+	}{
+		{"HTTP loopback", "http://127.0.0.1:8123", true},
+		{"HTTPS loopback", "https://127.0.0.1:8123", true},
+		{"IPv6 loopback", "http://[::1]:8123", true},
+		{"IPv6 HTTPS loopback", "https://[::1]:8123", true},
+		{"private 10", "http://10.20.30.40:8123", true},
+		{"private 172", "https://172.16.20.30:8123", true},
+		{"private 192", "http://192.168.10.20:8123", true},
+		{"IPv6 private", "http://[fd12:3456::1]:8123", true},
+		{"public IPv4", "http://8.8.8.8:8123", false},
+		{"public HTTPS", "https://8.8.8.8:8123", false},
+		{"public IPv6", "https://[2001:4860:4860::8888]:8123", false},
+		{"outside private 172", "http://172.32.0.1:8123", false},
+		{"unspecified IPv4", "http://0.0.0.0:8123", false},
+		{"unspecified IPv6", "http://[::]:8123", false},
+		{"localhost DNS", "http://localhost:8123", false},
+		{"private looking DNS", "https://192.168.1.1.example.test:8123", false},
+		{"ordinary DNS", "https://updates.example.test:8123", false},
+		{"unsupported protocol", "ftp://127.0.0.1:8123", false},
+		{"credentials", "http://user:pass@127.0.0.1:8123", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fields := map[string]any{
+				"manifest_url": test.base + "/version.json", "release_prefix": test.base + "/releases/",
+				"local_test": true, "allowed_hosts": []string{"github.com", "8.8.8.8"},
+			}
+			cfg, err := LoadConfig(writeUpdateSourceConfig(t, encodeManifest(t, fields)), Config{})
+			if !test.want {
+				if !errors.Is(err, ErrInvalid) {
+					t.Fatalf("LoadConfig = %+v, %v; want ErrInvalid", cfg, err)
+				}
+				assertUpdateConfig(t, cfg, Config{})
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed, err := url.Parse(test.base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertUpdateConfig(t, cfg, Config{
+				ManifestURL: test.base + "/version.json", ReleasePrefix: test.base + "/releases/",
+				AllowedHosts: []string{parsed.Host}, LocalTest: true, Client: DefaultConfig().Client,
+			})
+		})
+	}
+}
+
+func TestLoadConfigLocalDefaultPorts(t *testing.T) {
+	// 隐式端口应与 HTTP :80 / HTTPS :443 同源；只读配置，不占用这些端口。
+	for _, test := range []struct {
+		name, manifestBase, releaseBase string
+	}{
+		{"HTTP explicit release port", "http://127.0.0.1", "http://127.0.0.1:80"},
+		{"HTTP explicit manifest port", "http://127.0.0.1:80", "http://127.0.0.1"},
+		{"HTTPS explicit release port", "https://127.0.0.1", "https://127.0.0.1:443"},
+		{"HTTPS explicit manifest port", "https://127.0.0.1:443", "https://127.0.0.1"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fields := map[string]any{
+				"local_test": true, "manifest_url": test.manifestBase + "/version.json",
+				"release_prefix": test.releaseBase + "/releases/",
+			}
+			cfg, err := LoadConfig(writeUpdateSourceConfig(t, encodeManifest(t, fields)), Config{})
+			if err != nil {
+				t.Fatalf("same-origin default ports were rejected: %v", err)
+			}
+			manifest, err := url.Parse(test.manifestBase)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertUpdateConfig(t, cfg, Config{
+				ManifestURL: fields["manifest_url"].(string), ReleasePrefix: fields["release_prefix"].(string),
+				AllowedHosts: []string{manifest.Host}, LocalTest: true, Client: DefaultConfig().Client,
+			})
+		})
+	}
+}
+
+func TestLoadConfigLocalRequiresSameOrigin(t *testing.T) {
+	for name, fields := range map[string]map[string]any{
+		"missing manifest": {"local_test": true, "release_prefix": "http://127.0.0.1:8123/releases/"},
+		"missing prefix":   {"local_test": true, "manifest_url": "http://127.0.0.1:8123/version.json"},
+		"different port": {
+			"local_test": true, "manifest_url": "http://127.0.0.1:8123/version.json", "release_prefix": "http://127.0.0.1:8124/releases/",
+		},
+		"different host": {
+			"local_test": true, "manifest_url": "http://127.0.0.1:8123/version.json", "release_prefix": "http://127.0.0.2:8123/releases/",
+		},
+		"different protocol": {
+			"local_test": true, "manifest_url": "http://127.0.0.1:8123/version.json", "release_prefix": "https://127.0.0.1:8123/releases/",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fields["allowed_hosts"] = []string{"127.0.0.1:8123", "127.0.0.1:8124", "127.0.0.2:8123"}
+			if cfg, err := LoadConfig(writeUpdateSourceConfig(t, encodeManifest(t, fields)), Config{}); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("LoadConfig = %+v, %v; want ErrInvalid", cfg, err)
+			}
+		})
+	}
+}
+
+// 保留真实 HTTP/TLS 传输，但禁用代理并只准连接回环 IP，防止回归时误连外部。
+func localUpdateClient(t *testing.T, server *httptest.Server) *http.Client {
+	t.Helper()
+	client := *server.Client()
+	base := client.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	transport := base.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.DisableKeepAlives = true
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+		ip := net.ParseIP(host)
+		if ip == nil || !ip.IsLoopback() {
+			return nil, errors.New("test transport refuses non-loopback connections")
+		}
+		// 跨 host 夹具使用同端口的另一 literal 回环 IP，映射到本机服务器；不做 DNS。
+		if host == "127.0.0.2" {
+			address = net.JoinHostPort("127.0.0.1", port)
+		}
+		return (&net.Dialer{Timeout: time.Second}).DialContext(ctx, network, address)
+	}
+	client.Transport = transport
+	client.Timeout = 3 * time.Second
+	t.Cleanup(transport.CloseIdleConnections)
+	return &client
+}
+
+func newLocalUpdateServer(t *testing.T, handler http.Handler) *testServer {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	parsed, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &testServer{Server: server, cfg: Config{
+		ManifestURL: server.URL + "/version.json", ReleasePrefix: server.URL + "/releases/",
+		AllowedHosts: []string{parsed.Host}, LocalTest: true, Client: localUpdateClient(t, server),
+	}}
+}
+
+func localUpdateManifestFields(cfg Config, payload []byte) map[string]any {
+	fields := validManifestFields()
+	fields["release_url"] = cfg.ReleasePrefix + "tag/v1.228"
+	fields["downloads"] = map[string]any{"x86_64": cfg.ReleasePrefix + "download/v1.228/iPhoneBackup_1.228_x86_64.qpkg"}
+	hotFields(fields)["url"] = cfg.ReleasePrefix + "download/v1.228/hot.tar.gz"
+	hotFields(fields)["sha256"] = sha256Hex(payload)
+	hotFields(fields)["size"] = len(payload)
+	return fields
+}
+
+func TestLocalUpdateHTTPFetchAndDownload(t *testing.T) {
+	payload := []byte("真实 HTTP 本机热更新包")
+	var manifestBody, packageBody atomic.Value
+	var manifestHits, packageHits atomic.Int64
+	server := newLocalUpdateServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/version.json":
+			manifestHits.Add(1)
+			_, _ = w.Write(manifestBody.Load().([]byte))
+		case "/releases/download/v1.228/hot.tar.gz":
+			packageHits.Add(1)
+			if got := r.Header.Get("Accept-Encoding"); got != "identity" {
+				t.Errorf("Accept-Encoding = %q, want identity", got)
+			}
+			_, _ = w.Write(packageBody.Load().([]byte))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	manifestBody.Store(encodeManifest(t, localUpdateManifestFields(server.cfg, payload)))
+	packageBody.Store(payload)
+	root := writeUpdateSourceConfig(t, encodeManifest(t, map[string]any{
+		"manifest_url": server.cfg.ManifestURL, "release_prefix": server.cfg.ReleasePrefix, "local_test": true,
+	}))
+	cfg, err := LoadConfig(root, Config{Client: server.cfg.Client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertUpdateConfig(t, cfg, server.cfg)
+	manifest, err := FetchManifest(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, ok := manifest.HotFor(ArchX8664, "1.227")
+	if !ok || manifest.Version != "1.228" || entry.SHA256 != sha256Hex(payload) || entry.Size != int64(len(payload)) {
+		t.Fatalf("fetched manifest = %+v, hot update = %+v, offered = %v", manifest, entry, ok)
+	}
+	for _, test := range []struct {
+		name string
+		body []byte
+		want bool
+	}{
+		{"valid package", payload, true},
+		{"hash mismatch same size", []byte(strings.Repeat("x", len(payload))), false},
+		{"short package", payload[:len(payload)-1], false},
+		{"long package", append(append([]byte(nil), payload...), 'x'), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			packageBody.Store(test.body)
+			dest := filepath.Join(t.TempDir(), "package.tar.gz")
+			err := Download(context.Background(), cfg, entry, dest)
+			if test.want {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := readFile(t, dest); got != string(payload) {
+					t.Fatalf("downloaded bytes = %q", got)
+				}
+				return
+			}
+			if !errors.Is(err, ErrInvalid) {
+				t.Errorf("Download error = %v, want ErrInvalid", err)
+			}
+			assertNoDownload(t, dest)
+		})
+	}
+	if manifestHits.Load() != 1 || packageHits.Load() != 4 {
+		t.Fatalf("requests: manifest = %d, package = %d; want 1, 4", manifestHits.Load(), packageHits.Load())
+	}
+}
+
+func TestLocalUpdateSameOriginRedirect(t *testing.T) {
+	for _, scheme := range []string{"http", "https"} {
+		t.Run(scheme, func(t *testing.T) {
+			payload := []byte("same origin redirected payload")
+			var body atomic.Value
+			var redirects, manifestHits, packageHits atomic.Int64
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/manifest-final.json":
+					manifestHits.Add(1)
+					_, _ = w.Write(body.Load().([]byte))
+				case "/package-final.tar.gz":
+					packageHits.Add(1)
+					_, _ = w.Write(payload)
+				default:
+					redirects.Add(1)
+					location := "/manifest-final.json"
+					if strings.Contains(r.URL.Path, "/download/") {
+						location = "/package-final.tar.gz"
+					}
+					http.Redirect(w, r, location, http.StatusFound)
+				}
+			})
+			var server *testServer
+			if scheme == "http" {
+				server = newLocalUpdateServer(t, handler)
+			} else {
+				server = newTestServer(t, handler)
+				server.cfg.LocalTest = true
+				server.cfg.Client = localUpdateClient(t, server.Server)
+			}
+			body.Store(encodeManifest(t, localUpdateManifestFields(server.cfg, payload)))
+			manifest, err := FetchManifest(context.Background(), server.cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dest := filepath.Join(t.TempDir(), "package.tar.gz")
+			if err := Download(context.Background(), server.cfg, manifest.HotUpdate[ArchX8664], dest); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, dest); got != string(payload) {
+				t.Fatalf("redirected package = %q", got)
+			}
+			if redirects.Load() != 2 || manifestHits.Load() != 1 || packageHits.Load() != 1 {
+				t.Fatalf("requests: redirects = %d, manifest target = %d, package target = %d", redirects.Load(), manifestHits.Load(), packageHits.Load())
+			}
+		})
+	}
+}
+
+// 被动记录 RoundTrip；不拦截请求，避免把实现的跨源漏洞掩盖成测试成功。
+type localUpdateRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f localUpdateRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestLocalUpdateRejectsCrossOriginRedirect(t *testing.T) {
+	for _, change := range []string{"port", "host", "protocol"} {
+		for _, operation := range []string{"FetchManifest", "Download"} {
+			t.Run(change+"/"+operation, func(t *testing.T) {
+				payload := []byte("foreign redirect payload")
+				var body, location atomic.Value
+				var originHits, targetHits, targetAttempts atomic.Int64
+				targetHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					targetHits.Add(1)
+					if operation == "FetchManifest" {
+						_, _ = w.Write(body.Load().([]byte))
+					} else {
+						_, _ = w.Write(payload)
+					}
+				})
+				handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/foreign" {
+						targetHandler.ServeHTTP(w, r)
+						return
+					}
+					originHits.Add(1)
+					http.Redirect(w, r, location.Load().(string), http.StatusFound)
+				})
+				var server *testServer
+				if change == "protocol" {
+					server = newTestServer(t, handler)
+					server.cfg.LocalTest = true
+					server.cfg.Client = localUpdateClient(t, server.Server)
+				} else {
+					server = newLocalUpdateServer(t, handler)
+				}
+				target, err := url.Parse(server.URL + "/foreign")
+				if err != nil {
+					t.Fatal(err)
+				}
+				switch change {
+				case "port":
+					other := newLocalUpdateServer(t, targetHandler)
+					target, err = url.Parse(other.URL + "/foreign")
+					if err != nil {
+						t.Fatal(err)
+					}
+				case "host":
+					target.Host = net.JoinHostPort("127.0.0.2", target.Port())
+				case "protocol":
+					// 同 host、同 port 的 HTTPS -> HTTP，不能因白名单相同而放行。
+					target.Scheme = "http"
+				}
+				location.Store(target.String())
+				body.Store(encodeManifest(t, localUpdateManifestFields(server.cfg, payload)))
+				cfg := server.cfg
+				// 显式扩充 AllowedHosts，仍然不能覆盖 LocalTest 的同源限制。
+				cfg.AllowedHosts = append([]string{target.Host}, cfg.AllowedHosts...)
+				client := *cfg.Client
+				base := client.Transport
+				client.Transport = localUpdateRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+					if r.URL.String() == target.String() {
+						targetAttempts.Add(1)
+					}
+					return base.RoundTrip(r)
+				})
+				cfg.Client = &client
+				var requestErr error
+				if operation == "FetchManifest" {
+					_, requestErr = FetchManifest(context.Background(), cfg)
+				} else {
+					dest := filepath.Join(t.TempDir(), "package.tar.gz")
+					requestErr = Download(context.Background(), cfg, downloadEntry(server, payload), dest)
+					assertNoDownload(t, dest)
+				}
+				if !errors.Is(requestErr, ErrInvalid) {
+					t.Errorf("%s redirect error = %v, want ErrInvalid", operation, requestErr)
+				}
+				if originHits.Load() != 1 || targetAttempts.Load() != 0 || targetHits.Load() != 0 {
+					t.Fatalf("requests: origin = %d, foreign attempts = %d, foreign hits = %d; want 1, 0, 0", originHits.Load(), targetAttempts.Load(), targetHits.Load())
+				}
+			})
+		}
+	}
+}
+
+func TestLocalUpdateDirectConfigRejectsCrossOrigin(t *testing.T) {
+	payload := []byte("direct config payload")
+	var hits atomic.Int64
+	server := newLocalUpdateServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		_, _ = w.Write(payload)
+	}))
+	other := newLocalUpdateServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		_, _ = w.Write(payload)
+	}))
+	for _, change := range []string{"port", "host", "protocol"} {
+		t.Run(change, func(t *testing.T) {
+			cfg := server.cfg // 故意绕过 LoadConfig，并让包 URL 匹配被篡改的 ReleasePrefix。
+			foreign, err := url.Parse(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch change {
+			case "port":
+				foreign, err = url.Parse(other.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+			case "host":
+				foreign.Host = net.JoinHostPort("127.0.0.2", foreign.Port())
+			case "protocol":
+				foreign.Scheme = "https"
+			}
+			cfg.ReleasePrefix = foreign.String() + "/releases/"
+			cfg.AllowedHosts = append([]string{foreign.Host}, cfg.AllowedHosts...)
+			var attempts atomic.Int64
+			client := *cfg.Client
+			base := client.Transport
+			client.Transport = localUpdateRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+				attempts.Add(1)
+				return base.RoundTrip(r)
+			})
+			cfg.Client = &client
+			fields := localUpdateManifestFields(cfg, payload)
+			if _, err := ParseManifest(encodeManifest(t, fields), cfg); !errors.Is(err, ErrInvalid) {
+				t.Errorf("ParseManifest with foreign prefix error = %v, want ErrInvalid", err)
+			}
+			if _, err := FetchManifest(context.Background(), cfg); !errors.Is(err, ErrInvalid) {
+				t.Errorf("FetchManifest with foreign prefix error = %v, want ErrInvalid", err)
+			}
+			entry := HotUpdate{URL: hotFields(fields)["url"].(string), SHA256: sha256Hex(payload), Size: int64(len(payload)), From: "1.227"}
+			dest := filepath.Join(t.TempDir(), "package.tar.gz")
+			if err := Download(context.Background(), cfg, entry, dest); !errors.Is(err, ErrInvalid) {
+				t.Errorf("Download with foreign prefix error = %v, want ErrInvalid", err)
+			}
+			assertNoDownload(t, dest)
+			if attempts.Load() != 0 || hits.Load() != 0 {
+				t.Fatalf("rejected direct config dispatched %d requests, servers received %d", attempts.Load(), hits.Load())
+			}
+		})
+	}
+}
+
+func TestLocalUpdateManifestRejectsCrossOriginLinks(t *testing.T) {
+	cfg := Config{
+		ManifestURL: "http://127.0.0.1:8123/version.json", ReleasePrefix: "http://127.0.0.1:8123/releases/",
+		AllowedHosts: []string{"127.0.0.1:8123", "127.0.0.1:8124", "127.0.0.2:8123"}, LocalTest: true,
+	}
+	for _, base := range []string{"http://127.0.0.1:8124", "http://127.0.0.2:8123", "https://127.0.0.1:8123"} {
+		for _, field := range []string{"release_url", "downloads", "hot_update"} {
+			t.Run(base+"/"+field, func(t *testing.T) {
+				fields := localUpdateManifestFields(cfg, []byte("payload"))
+				switch field {
+				case "release_url":
+					fields[field] = base + "/releases/tag/v1.228"
+				case "downloads":
+					fields[field] = map[string]any{"x86_64": base + "/releases/download/v1.228/package.qpkg"}
+				case "hot_update":
+					hotFields(fields)["url"] = base + "/releases/download/v1.228/hot.tar.gz"
+				}
+				if _, err := ParseManifest(encodeManifest(t, fields), cfg); !errors.Is(err, ErrInvalid) {
+					t.Fatalf("ParseManifest foreign %s error = %v, want ErrInvalid", field, err)
+				}
+			})
+		}
+	}
+}
+
+func TestLocalUpdateSameOriginURLComparison(t *testing.T) {
+	for _, test := range []struct {
+		left, right string
+		want        bool
+	}{
+		{"http://127.0.0.1/version.json", "http://127.0.0.1:80/releases/", true},
+		{"https://127.0.0.1/version.json", "https://127.0.0.1:443/releases/", true},
+		{"http://[::1]/version.json", "http://[::1]:80/releases/", true},
+		{"https://[FD12::AB]:8123/version.json", "https://[fd12::ab]:8123/releases/", true},
+		{"http://127.0.0.1:8123/version.json", "http://127.0.0.1:8124/releases/", false},
+		{"http://127.0.0.1:8123/version.json", "http://127.0.0.2:8123/releases/", false},
+		{"http://127.0.0.1:443/version.json", "https://127.0.0.1:443/releases/", false},
+	} {
+		t.Run(test.left+" -> "+test.right, func(t *testing.T) {
+			left, err := (Config{LocalTest: true}).sourceURL(test.left)
+			if err != nil {
+				t.Fatal(err)
+			}
+			right, err := (Config{LocalTest: true}).sourceURL(test.right)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := sameOrigin(left, right); got != test.want {
+				t.Fatalf("sameOrigin(%q, %q) = %v, want %v", test.left, test.right, got, test.want)
+			}
+			cfg := Config{ManifestURL: test.left, LocalTest: true}
+			if got := cfg.allowedRedirect(right); got != test.want {
+				t.Fatalf("allowedRedirect(%q) = %v, want %v", test.right, got, test.want)
+			}
+			// 同时检查真实客户端使用的组合策略，而不发起网络请求。
+			client := clientWithRedirects(cfg.normalized(), []string{left.Host})
+			err = client.CheckRedirect(&http.Request{URL: right}, []*http.Request{{URL: left}})
+			if test.want && err != nil {
+				t.Fatalf("same-origin client redirect was rejected: %v", err)
+			}
+			if !test.want && !errors.Is(err, ErrInvalid) {
+				t.Fatalf("cross-origin client redirect error = %v, want ErrInvalid", err)
+			}
+		})
 	}
 }

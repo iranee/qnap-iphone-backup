@@ -61,19 +61,25 @@ type Identity struct {
 }
 
 type Check struct {
-	PlistFile          string    `json:"plist_file,omitempty"`
-	PlistLimitMiB      int       `json:"plist_limit_mib,omitempty"`
-	Reason             string    `json:"reason,omitempty"`
-	MetadataComplete   bool      `json:"metadata_complete"`
-	ManifestComplete   bool      `json:"manifest_complete"`
-	RecordsChecked     int64     `json:"records_checked"`
-	ObjectsChecked     int64     `json:"objects_checked"`
-	MissingObjects     int64     `json:"missing_objects"`
-	InvalidRecords     int64     `json:"invalid_records"`
-	UnsupportedRecords int64     `json:"unsupported_records"`
-	State              string    `json:"state"`
-	Scope              string    `json:"scope"`
-	CheckedAt          time.Time `json:"checked_at"`
+	PlistFile            string    `json:"plist_file,omitempty"`
+	PlistLimitMiB        int       `json:"plist_limit_mib,omitempty"`
+	Reason               string    `json:"reason,omitempty"`
+	MetadataComplete     bool      `json:"metadata_complete"`
+	ManifestComplete     bool      `json:"manifest_complete"`
+	RecordsChecked       int64     `json:"records_checked"`
+	ObjectsChecked       int64     `json:"objects_checked"`
+	MissingObjects       int64     `json:"missing_objects"`
+	InvalidRecords       int64     `json:"invalid_records"`
+	UnsupportedRecords   int64     `json:"unsupported_records"`
+	Depth                string    `json:"depth,omitempty"`
+	SizesChecked         int64     `json:"sizes_checked,omitempty"`
+	SizeMismatches       int64     `json:"size_mismatches,omitempty"`
+	ObjectsHashed        int64     `json:"objects_hashed,omitempty"`
+	DigestMismatches     int64     `json:"digest_mismatches,omitempty"`
+	ObjectsWithoutDigest int64     `json:"objects_without_digest,omitempty"`
+	State                string    `json:"state"`
+	Scope                string    `json:"scope"`
+	CheckedAt            time.Time `json:"checked_at"`
 }
 
 type Point struct {
@@ -191,5 +197,11 @@ func (c Catalog) Validate(identity Identity) error {
 }
 
 func validReview(c Check) bool {
+	if c.Depth != "" && c.Depth != "manifest" && (c.Depth != "content" || c.Scope != "manifest") {
+		return false
+	}
+	if c.SizesChecked < 0 || c.SizeMismatches < 0 || c.ObjectsHashed < 0 || c.DigestMismatches < 0 || c.ObjectsWithoutDigest < 0 {
+		return false
+	}
 	return (c.State == "passed" || c.State == "issues" || c.State == "unavailable") && (c.Scope == "quick" || c.Scope == "manifest") && !c.CheckedAt.IsZero()
 }
