@@ -10,9 +10,8 @@
 *.lo
 /source/native/relink/
 
-# 构建前由 tools/fetch-upstream.py 取回或复制的文件
+# 构建时从 shared/webui 复制出来的内嵌网页镜像
 /source/iphonebackup/internal/app/webui/
-/shared/webui/js/vendor/libheif-1.23.5/libheif-bundle.js
 
 # 需要自己获取的依赖和构建环境（见 docs/BUILD.md）
 /toolchain/
