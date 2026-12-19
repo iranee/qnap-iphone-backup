@@ -1,5 +1,5 @@
-import { getLocale, hasMessage, t } from './i18n.js?v=1.0.0-20261213-native-1';
-import messages from './backend-messages.js?v=1.0.0-20261213-native-1';
+import { getLocale, hasMessage, t } from './i18n.js?v=1.1.0-20261219-native-1';
+import messages from './backend-messages.js?v=1.1.0-20261219-native-1';
 
 const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const templates = Object.keys(messages).filter(key => /\{0\}/.test(key)).map(key => {

@@ -1278,9 +1278,9 @@ export function createNativeAPI({fetch: fetchImpl = globalThis.fetch, origin = g
         if (action === 'check' && body?.action === 'cancel') {
           fields(body,['action','id']); validID(body.id,jobPattern);
         } else {
-          fields(body,action === 'check' ? ['revision','action'] : action === 'pin' ? ['revision','pinned','token'] : ['revision','pinned']);
+          fields(body,action === 'check' ? ['revision','action','depth'] : action === 'pin' ? ['revision','pinned','token'] : ['revision','pinned']);
           if (!Number.isSafeInteger(body.revision) || body.revision < 0 ||
-              action === 'check' && body.action !== 'start' || action !== 'check' && typeof body.pinned !== 'boolean' ||
+              action === 'check' && (body.action !== 'start' || body.depth !== undefined && !['manifest','content'].includes(body.depth)) || action !== 'check' && typeof body.pinned !== 'boolean' ||
               action === 'pin-preview' && body.pinned !== false ||
               action === 'pin' && !body.pinned && !pointPattern.test(body.token || '') ||
               action === 'pin' && body.pinned && body.token !== undefined) throw new APIError('Invalid history operation confirmation.',400);

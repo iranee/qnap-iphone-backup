@@ -1,5 +1,5 @@
 /* Scoped to workflow content; existing next sheets and theme stay unchanged. */
-.shp.workflow-sheet{display:flex;flex-direction:column;overflow:hidden;padding:8px 0 0;max-height:88%;max-height:88dvh}
+.shp.workflow-sheet{display:flex;flex-direction:column;overflow:hidden;padding:8px 0 0;max-height:min(86%,calc(100% - var(--st) - var(--sbm) - 16px))}
 .workflow-sheet>.gr{flex:none}
 .workflow-head{flex:none;min-width:0;padding:0 16px 12px}
 .workflow-sheet .workflow-head h3{margin:0;font-size:19px;text-align:left;overflow-wrap:anywhere}

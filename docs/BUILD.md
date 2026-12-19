@@ -1,6 +1,6 @@
 # 构建说明
 
-这份文档讲怎样从本仓库的源码做出 QPKG 安装包。仓库里放的是本项目自己写的和改过的代码、补丁、版本锁定文件、构建脚本和许可证原文。依赖的开源项目只记录地址、固定版本和 SHA-256，不在仓库里另存它们的原始文件，清单见文末的“上游来源”。编译工具链和 QDK 也按下面的说明自己获取。
+这份文档讲怎样从本仓库的源码做出 QPKG 安装包。仓库里放的是本项目自己写的和改过的代码、补丁、版本锁定文件、构建脚本和许可证原文；与上游逐字节相同的源码、测试、补丁和网页组件也一并存放，上游删库也不影响构建。体积大的依赖源码包只记录地址、固定版本和 SHA-256，清单见文末的“上游来源”。编译工具链和 QDK 也按下面的说明自己获取。
 
 下文的路径都相对仓库根目录。
 
@@ -36,17 +36,19 @@
 4. **musl 构建环境**。同样由 `tools/build-native.py` 准备：它下载固定版本的 Alpine minirootfs（地址和 SHA-256 写在脚本开头），在其中用 `apk` 安装编译器、Rust、OpenSSL 和 curl 等静态库。整个过程在指定的工作目录里进行，不改动宿主系统。
 5. **Rust 依赖**。netmuxd 按源码里的 `Cargo.lock` 用 `--locked` 构建。需要离线构建时可以先做 `cargo vendor`，源替换的写法见 `source/native/cargo-config.toml`，`Cargo.lock` 的校验值见 `source/native/materials.lock.json`。
 6. **CA 证书包**。一份 PEM 格式的根证书包，放到 `x86_64/etc/ca-certificates.crt`。服务脚本通过 `SSL_CERT_FILE` 让程序使用它。
-7. **HEIC 解码库**。`libheif-bundle.js` 是 npm 上 libheif-js 1.23.5 的原包文件，没有改动，不需要重新编译，由下面的准备步骤取回。它及其上游源码的地址、提交号和 SHA-256 记录在 `source/native/heic-decoder/sources.json`。
+7. **HEIC 解码库**。`libheif-bundle.js` 是 npm 上 libheif-js 1.23.5 的原包文件，没有改动，不需要重新编译，已随仓库存放。它及其上游源码的地址、提交号和 SHA-256 记录在 `source/native/heic-decoder/sources.json`。
 
-## 准备：取回上游原样文件
+## 准备：内嵌网页镜像
 
 ```sh
-python3 tools/fetch-upstream.py
+cp -R shared/webui source/iphonebackup/internal/app/webui
 ```
 
-iosbackup 里没有改动的 Go 源码、测试和补丁，以及 `libheif-bundle.js`，和上游完全相同，仓库里没有存放。这个脚本按 `tools/fetch-upstream.json` 里的地址把它们取回原位，逐个核对 SHA-256，对不上就停止；已经在位的文件不会被覆盖。它还会把 `shared/webui/` 复制一份到 `source/iphonebackup/internal/app/webui/`，测试要用。
+主程序把网页内嵌进二进制，编译和测试用的是 `source/iphonebackup/internal/app/webui/` 这份镜像，从 `shared/webui/` 复制即可，不需要联网。
 
-后面三步都要先做完这一步。脚本只用 Python 标准库，需要能访问外网。取回的文件不用提交回仓库。
+iosbackup 里没有改动的 Go 源码、测试、补丁和 `libheif-bundle.js` 已随仓库存放，与上游逐字节相同，清单和 SHA-256 在 `tools/fetch-upstream.json`。日后同步上游新版本时，先更新这份清单，再替换对应文件并重新测试；`tools/fetch-upstream.py` 可以补齐缺失的文件并逐个核对 SHA-256，对不上就停止，已经在位的文件不会被覆盖。
+
+后面三步都要先做完这一步。
 
 ## 第一步：编译 Go 主程序
 
@@ -146,7 +148,7 @@ QDK_HOST_BIN=<qpkg_encrypt 所在目录的绝对路径> sh build.sh
 
 ## 上游来源
 
-本仓库直接取用源码或原包的开源项目列在下面。仓库里只记录它们的地址和固定版本，不保存原始文件，许可证和声明文本除外。iosbackup 里没有改动的源码、测试、补丁和 `libheif-bundle.js` 由 `tools/fetch-upstream.py` 在构建前取回，清单和 SHA-256 在 `tools/fetch-upstream.json`。
+本仓库直接取用源码或原包的开源项目列在下面。iosbackup 里没有改动的源码、测试、补丁和 `libheif-bundle.js` 已随仓库存放，清单和 SHA-256 在 `tools/fetch-upstream.json`；其余体积大的源码包只记录地址和固定版本，构建时下载。
 
 通过 Alpine 软件包静态链接进来的库（OpenSSL、curl、zlib、musl 等）不在这张表里，它们的许可证原文在 `shared/licenses/` 里以各自项目命名的 txt 中（如 `openssl.txt`、`curl.txt`）。
 
@@ -154,19 +156,19 @@ QDK_HOST_BIN=<qpkg_encrypt 所在目录的绝对路径> sh build.sh
 
 | 项目 | 上游地址 | 固定版本 | 许可 | 本仓库里与它有关的内容 |
 | --- | --- | --- | --- | --- |
-| iosbackup（本项目的基础） | https://github.com/razeencheng/iosbackup | v1.5.7，提交 `2d9631b408a3217cbb388bee7e22fb9d5d43f88a` | AGPL-3.0-only | `source/iphonebackup/`：在它之上修改和新增的 Go 程序，没有改动的文件构建前取回；修改说明见 `source/iphonebackup/QNAP-MODIFICATIONS.txt` |
+| iosbackup（本项目的基础） | https://github.com/razeencheng/iosbackup | v1.5.7，提交 `2d9631b408a3217cbb388bee7e22fb9d5d43f88a` | AGPL-3.0-only | `source/iphonebackup/`：在它之上修改和新增的 Go 程序，没有改动的文件也随仓库存放；修改说明见 `source/iphonebackup/QNAP-MODIFICATIONS.txt` |
 | libplist | https://github.com/libimobiledevice/libplist | 提交 `32428abacb909988e8e960a8845a6430b17b6a60` | LGPL-2.1-or-later | 无 |
 | libimobiledevice-glue | https://github.com/libimobiledevice/libimobiledevice-glue | 提交 `da770a7687f35fbb981db4d7b47b1b032cd5c2c7` | LGPL-2.1 | 无 |
 | libusbmuxd | https://github.com/libimobiledevice/libusbmuxd | 提交 `93eb168bf6b07472d17781328c21df0c60300524` | LGPL-2.1 | 无 |
 | libtatsu | https://github.com/libimobiledevice/libtatsu | 提交 `60a39f36d719344360ec2e87563ed43f61f0530f` | LGPL-2.1 | 无 |
-| libimobiledevice | https://github.com/libimobiledevice/libimobiledevice | 提交 `fa0f79190142bc309307967c058f89c1b36eb6b8` | LGPL-2.1 | 7 个补丁，在 `source/iphonebackup/third_party/patches/libimobiledevice/`，其中 2 个是 iosbackup 原有的，构建前取回 |
+| libimobiledevice | https://github.com/libimobiledevice/libimobiledevice | 提交 `fa0f79190142bc309307967c058f89c1b36eb6b8` | LGPL-2.1 | 7 个补丁，在 `source/iphonebackup/third_party/patches/libimobiledevice/`，其中 2 个是 iosbackup 原有的 |
 | libgeneral | https://github.com/tihmstar/libgeneral | 提交 `81e4636784f1bc3fda6a90911fc15bf529975577` | LGPL-2.1 | 无 |
 | libusb | https://github.com/libusb/libusb | v1.0.26 | LGPL-2.1-or-later | 无 |
 | usbmuxd | https://github.com/libimobiledevice/usbmuxd | 提交 `79c8b38d1488a6b07e1e68f39d8caec3f1a45622` | GPL-2.0 或 GPL-3.0 | `source/iphonebackup/tools/native-usbmuxd/`：5 个改过的文件和 4 个新写的文件，编译时盖在上游源码上 |
-| usbmuxd2 | https://github.com/tihmstar/usbmuxd2 | 提交 `744c46fc7faf61ed87b38bc97b1ac793d50e163d` | LGPL-3.0 | 1 个补丁，在 `source/iphonebackup/third_party/patches/usbmuxd2/`，是 iosbackup 原有的，构建前取回 |
-| netmuxd | https://github.com/jkcoxson/netmuxd | 提交 `ac8da97420c2ab1f05efcf62b3c7aa0f9c596336` | LGPL-2.1-only | 3 个补丁，在 `source/iphonebackup/third_party/patches/netmuxd/`，都是 iosbackup 原有的，构建前取回；Rust 依赖的许可清单 |
+| usbmuxd2 | https://github.com/tihmstar/usbmuxd2 | 提交 `744c46fc7faf61ed87b38bc97b1ac793d50e163d` | LGPL-3.0 | 1 个补丁，在 `source/iphonebackup/third_party/patches/usbmuxd2/`，是 iosbackup 原有的 |
+| netmuxd | https://github.com/jkcoxson/netmuxd | 提交 `ac8da97420c2ab1f05efcf62b3c7aa0f9c596336` | LGPL-2.1-only | 3 个补丁，在 `source/iphonebackup/third_party/patches/netmuxd/`，都是 iosbackup 原有的；Rust 依赖的许可清单 |
 | SQLite | https://sqlite.org/2025/sqlite-amalgamation-3500400.zip | 3.50.4 | 公有领域 | 无 |
-| libheif-js | https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.5.tgz | 1.23.5 | LGPL-3.0 | 网页资源里的 `libheif-bundle.js`，是 npm 包里的原文件，构建前取回 |
+| libheif-js | https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.5.tgz | 1.23.5 | LGPL-3.0 | 网页资源里的 `libheif-bundle.js`，是 npm 包里的原文件，随仓库存放 |
 | QDK | https://github.com/qnap-dev/QDK | 2.5.3 | GPL | 只在打包时使用，不进安装包；`tools/qdk_patch.py` 在临时副本上打补丁 |
 
 记录文件：

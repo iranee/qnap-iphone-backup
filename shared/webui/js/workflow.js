@@ -1,10 +1,10 @@
-import {active} from './ui.js?v=1.0.0-20261213-native-1';
-import {canCancelTask} from './backup-model.js?v=1.0.0-20261213-native-1';
-import {backupCancelWarning} from './backup-handoff.js?v=1.0.0-20261213-native-1';
-import {canPairNative,canRetryWireless,nativePairingPresentation,wifiPresentation} from './connections.js?v=1.0.0-20261213-native-1';
-import {isIdentityError} from './identity-error.js?v=1.0.0-20261213-native-1';
-import {policyProgressBrief} from './task-view.js?v=1.0.0-20261213-native-1';
-import {CONNECTION_MODES,connectionModeValue,connectionModeLabel} from './settings-view.js?v=1.0.0-20261213-native-1';
+import {active} from './ui.js?v=1.1.0-20261219-native-1';
+import {canCancelTask} from './backup-model.js?v=1.1.0-20261219-native-1';
+import {backupCancelWarning} from './backup-handoff.js?v=1.1.0-20261219-native-1';
+import {canPairNative,canRetryWireless,nativePairingPresentation,wifiPresentation} from './connections.js?v=1.1.0-20261219-native-1';
+import {isIdentityError} from './identity-error.js?v=1.1.0-20261219-native-1';
+import {policyProgressBrief} from './task-view.js?v=1.1.0-20261219-native-1';
+import {CONNECTION_MODES,connectionModeValue,connectionModeLabel} from './settings-view.js?v=1.1.0-20261219-native-1';
 
 // Renderers are read-only. Call refreshPolicy after loading settings/applying a
 // policy; use policyState().disabled for both keep and mode admission/rendering.
@@ -108,7 +108,7 @@ export function installWorkflow(ctx){
     if(task.kind!=='backup')return (ctx.cancelTask||ctx.taskCancel)?.(id);
     const idDevice=task.deviceId,view=S.dev,warning=backupCancelWarning(task)||'',origin=typeof task.source==='string'?task.source:typeof task.native?.source==='string'?task.native.source:'';
     return confirm({id:idDevice,title:t('停止备份并暂缓自动备份？'),label:t('停止并暂缓'),danger:true,
-      detail:`<p>${T('只停止当前任务，并暂缓这台设备后续的自动备份；不会取消其他设备的任务。')}</p><p>${esc(warning)}</p>${grp([row(T('备份'),{v:esc(task.deviceName||device(idDevice)?.name||'')}),...(origin?[row(T('备份来源'),{v:esc(origin)})]:[]),...(cfg()?.storage&&selected(idDevice)?[row(T('保存位置'),{v:esc(cfg().storage.displayLabel||cfg().storage.nativePath)})]:[])])}`,
+      detail:`<p>${T('只停止当前任务，并暂缓这台设备后续的自动备份；不会取消其他设备的任务。')}</p><p>${esc(warning)}</p>${grp([row(T('备份'),{v:esc(task.deviceName||device(idDevice)?.name||'')}),...(origin?[row(T('备份来源'),{v:esc(origin)})]:[]),...(cfg()?.storage&&selected(idDevice)?[row(T('保存位置'),{v:esc(cfg().storage.displayLabel||cfg().storage.nativePath),c:'two'})]:[])])}`,
       check:()=>canCancelTask(S.tasks.find(k=>k.id===id)),action:async box=>{
         const fresh=await api(`tasks/${enc(id)}`);if(!box.current())return;
         if(fresh.id!==id||fresh.deviceId!==idDevice||fresh.kind!=='backup'||!canCancelTask(fresh)||backupCancelWarning(fresh)!==backupCancelWarning(task))throw new Error(t('设备或登录身份已变化，请关闭窗口后重新操作。'));
@@ -213,7 +213,7 @@ export function installWorkflow(ctx){
     const data=policies.get(id)?.data;if(!selected(id)||data?.can_retry_policy!==true||policyState(id).busy)return;
     const signature=policyFingerprint(data);
     return confirm({id,title:t('重试历史策略？'),label:t('重试'),danger:true,
-      detail:`<p>${T(data.policy.enabled?'将重试已保存的目标策略；可能删除超出保留范围的历史版本，删除后无法撤销。':'将重试已保存的目标策略；不会删除任何历史版本。')}</p>${grp([row(T('备份模式'),{v:T(data.policy.enabled?'保留多个版本':'仅保留当前')}),row(T('保留版本数'),{v:esc(data.policy.count)}),...(cfg()?.storage?[row(T('保存位置'),{v:esc(cfg().storage.displayLabel||cfg().storage.nativePath)})]:[])])}`,
+      detail:`<p>${T(data.policy.enabled?'将重试已保存的目标策略；可能删除超出保留范围的历史版本，删除后无法撤销。':'将重试已保存的目标策略；不会删除任何历史版本。')}</p>${grp([row(T('备份模式'),{v:T(data.policy.enabled?'保留多个版本':'仅保留当前')}),row(T('保留版本数'),{v:esc(data.policy.count)}),...(cfg()?.storage?[row(T('保存位置'),{v:esc(cfg().storage.displayLabel||cfg().storage.nativePath),c:'two'})]:[])])}`,
       check:()=>selected(id)&&policyFingerprint(policies.get(id)?.data)===signature,action:async box=>{
         const fresh=await refreshPolicy(id,box.same);await readDevice(id,box.same);await readTasks(box.same);if(!box.current())return;
         if(fresh?.can_retry_policy!==true||fresh.busy||isBusy(id)||policyFingerprint(fresh)!==signature)throw new Error(t('历史策略状态已变化，请刷新后重新确认。'));

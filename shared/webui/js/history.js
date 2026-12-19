@@ -1,8 +1,8 @@
-import {nativeCurrentFileURL,nativeHistoryFileURL,nativeCurrentFolderURL,nativeHistoryFolderURL,nativeHistoryMediaKind,readNativeHistoryMedia,nativeOperation} from './native-api.js?v=1.0.0-20261213-native-1';
-import {decodeNativeImage} from './native-image.js?v=1.0.0-20261213-native-1';
-import {createWorkQueue,createSelectionRequests} from './content-requests.js?v=1.0.0-20261213-native-1';
-import {isIdentityError} from './identity-error.js?v=1.0.0-20261213-native-1';
-import {iosAppIcon} from './ios-app-icons.js?v=1.0.0-20261213-native-1';
+import {nativeCurrentFileURL,nativeHistoryFileURL,nativeCurrentFolderURL,nativeHistoryFolderURL,nativeHistoryMediaKind,readNativeHistoryMedia,nativeOperation} from './native-api.js?v=1.1.0-20261219-native-1';
+import {decodeNativeImage} from './native-image.js?v=1.1.0-20261219-native-1';
+import {createWorkQueue,createSelectionRequests} from './content-requests.js?v=1.1.0-20261219-native-1';
+import {isIdentityError} from './identity-error.js?v=1.1.0-20261219-native-1';
+import {iosAppIcon} from './ios-app-icons.js?v=1.1.0-20261219-native-1';
 import {mediaViewer} from './media-viewer.js';
 
 // The host merges these entries into its central catalog; this module owns no locale state.
@@ -47,8 +47,19 @@ export const HISTORY_MESSAGES = Object.freeze({
   '未收到操作确认，请先刷新核实结果，不要重复提交。':'No acknowledgement received. Refresh to verify the result; do not submit again.',
   '固定保留':'Pin backup','取消固定':'Unpin backup','已固定保留':'Pinned','未固定':'Not pinned','增量基线':'Incremental baseline','正在使用':'In use',
   '取消固定后，保留策略可能自动清理 {0} 份备份。请核对后确认。':'Unpinning may let the retention policy automatically delete {0} backups. Review before confirming.',
-  '确认取消固定':'Confirm unpin','开始清单检查':'Start manifest check','停止检查':'Stop check',
-  '清单检查会读取 NAS 上的元数据、清单及文件存在性，不验证全部文件内容，不写入手机。离开页面不会停止后台检查。':'Manifest checks read NAS metadata and file existence, not all file contents. They do not write to the phone. Leaving this page does not stop the check.',
+  '确认取消固定':'Confirm unpin','开始清单检查':'Start manifest check','开始内容核验':'Start content verification','停止检查':'Stop check',
+  '备份检查':'Backup check','内容核验':'Content verification',
+  '清单检查：核对清单中的每个文件都在、大小一致；大小不同只作提醒，常见于备份时仍在写入的数据库。':'Manifest check: confirms every file in the manifest exists with the recorded size. Size differences are only warnings; they are common for databases still being written during backup.',
+  '内容核验：逐个读取文件并与清单记录的 SHA1 比对，耗时较长，在后台以低优先级运行，可随时停止；清单没有校验值的文件记为未核验。':'Content verification: reads every file and compares it with the SHA1 recorded in the manifest. It takes longer, runs in the background at low priority and can be stopped at any time. Files without a recorded checksum are counted as unverified.',
+  '加密备份需要已保存的备份密码。两种检查都只读取 NAS，不写入手机，离开页面不会停止检查。':'Encrypted backups need a saved backup password. Both checks only read the NAS, never write to the phone, and keep running after you leave this page.',
+  '核对 {0} 个文件':'{0} files checked','缺失 {0} 个':'{0} missing','{0} 个大小不同（仅提醒）':'{0} with different size (warning only)',
+  '比对内容 {0} 个':'{0} contents compared','{0} 个内容不一致':'{0} content mismatches','{0} 个无校验值未核验':'{0} unverified without checksum',
+  '必要元数据或清单缺失':'Required metadata or manifest is missing','必要元数据或清单无效':'Required metadata or manifest is invalid','备份未标记为完成':'Backup is not marked finished',
+  '检查超时':'Check timed out','检查已取消':'Check cancelled','无法读取备份':'Backup could not be read','达到读取限制':'Read limit reached',
+  '备份来源包含不支持的路径或对象':'Source contains unsupported paths or objects','不支持的检查范围':'Unsupported check scope','需要已保存的备份密码才能读取加密清单':'A saved backup password is needed to read the encrypted manifest',
+  '清单包含不支持的条目类型':'Manifest contains unsupported record types','清单包含无效文件编号':'Manifest contains invalid file IDs','清单引用的文件对象缺失':'File objects referenced by the manifest are missing',
+  '文件内容与清单记录不一致':'File contents do not match the manifest','已保存的备份密码无法解开这份备份':'The saved backup password cannot unlock this backup',
+  '检查期间来源发生变化':'Source changed during the check','应用重启，检查未完成':'Application restarted before the check finished','无法确认这份备份原本的完成时间':'The backup\'s original completion time could not be determined',
   '快速检查':'Quick check','检查记录':'Check record','最近检查记录：{0}':'Latest check record: {0}','上次完成的检查：{0}':'Last completed check: {0}',
   '清单检查':'Manifest check','检查通过':'Check passed','检查发现问题':'Issues found','检查未完成':'Check unavailable','正在检查':'Checking','没有检查记录。':'No check record.',
   '检查结果未可靠保存，请刷新核实。':'Check result was not reliably saved. Refresh to verify.',
@@ -547,11 +558,22 @@ export function installHistory(ctx){
     }};
   }
 
+  const CHECK_REASONS={metadata_missing:'必要元数据或清单缺失',metadata_invalid:'必要元数据或清单无效',not_finished:'备份未标记为完成',timeout:'检查超时',cancelled:'检查已取消',
+    read_failed:'无法读取备份',resource_limit:'达到读取限制',unsafe_source:'备份来源包含不支持的路径或对象',unsupported_check:'不支持的检查范围',encrypted_manifest:'需要已保存的备份密码才能读取加密清单',
+    unsupported_records:'清单包含不支持的条目类型',invalid_records:'清单包含无效文件编号',missing_objects:'清单引用的文件对象缺失',content_mismatch:'文件内容与清单记录不一致',
+    password_invalid:'已保存的备份密码无法解开这份备份',source_changed:'检查期间来源发生变化',process_restarted:'应用重启，检查未完成',unknown_source_time:'无法确认这份备份原本的完成时间'};
   function evidence(result){
     if(!result?.state)return t('没有检查记录。');
     const label={passed:'检查通过',issues:'检查发现问题',unavailable:'检查未完成',running:'正在检查'};
     const scope=result.kind||result.scope,at=result.checked_at||(result.state!=='running'&&Date.parse(result.completed_at)>0?result.completed_at:'');
-    return [t(scope==='manifest'?'清单检查':scope==='quick'?'快速检查':'检查记录'),t(label[result.state]||'检查未完成'),result.reason||'',at?date(at):''].filter(Boolean).join(' · ');
+    const content=scope==='manifest'&&result.depth==='content',counts=[];
+    const add=(n,key)=>{if(count(n)&&n>0)counts.push(t(key,number(n)));};
+    if(scope==='manifest'&&result.state!=='running'){
+      add(result.objects_checked,'核对 {0} 个文件');add(result.missing_objects,'缺失 {0} 个');add(result.size_mismatches,'{0} 个大小不同（仅提醒）');
+      if(content){add(result.objects_hashed,'比对内容 {0} 个');add(result.digest_mismatches,'{0} 个内容不一致');add(result.objects_without_digest,'{0} 个无校验值未核验');}
+    }
+    const reason=CHECK_REASONS[result.reason]?t(CHECK_REASONS[result.reason]):result.reason||'';
+    return [t(content?'内容核验':scope==='manifest'?'清单检查':scope==='quick'?'快速检查':'检查记录'),t(label[result.state]||'检查未完成'),reason,...counts,at?date(at):''].filter(Boolean).join(' · ');
   }
   function manageView(life,b){
     const {find}=life,current=b.native.source.kind==='current';
@@ -565,7 +587,7 @@ export function installHistory(ctx){
     life.visibility=()=>{clearTimeout(timer);if(!document.hidden&&life.valid())void load();};
     function render(){
       find('pin').querySelector('.rx').textContent=t(point?.pinned?'取消固定':'固定保留');find('pin').disabled=busy||!point?.can_pin||!!preview||running();
-      find('check-start').disabled=busy||!point?.can_check||point.in_use||running()||!!preview;find('check-cancel').hidden=!running();find('check-cancel').disabled=busy||!point;
+      find('check-start').disabled=find('check-content').disabled=busy||!point?.can_check||point.in_use||running()||!!preview;find('check-cancel').hidden=!running();find('check-cancel').disabled=busy||!point;
       find('export-start').disabled=busy||!point?.can_export||exportLive()||!!preview;
       find('unpin').hidden=!preview;find('unpin-confirm').disabled=busy||!preview;find('unpin-discard').disabled=busy;
       find('export').hidden=!exported;find('export-cancel').hidden=!exportLive();find('export-cancel').disabled=busy;find('refresh').disabled=busy;
@@ -605,7 +627,7 @@ export function installHistory(ctx){
     }
     async function perform(action){
       if(!life.valid()||!guard()||busy||!point)return;
-      if(action==='pin'&&(!point.can_pin||running()||preview)||action==='unpin'&&!preview||action==='start'&&(!point.can_check||point.in_use||running()||preview)||action==='cancel'&&!running()||action==='export'&&(!point.can_export||exportLive()||preview)||action==='export-cancel'&&!exportLive())return;
+      if(action==='pin'&&(!point.can_pin||running()||preview)||action==='unpin'&&!preview||(action==='start'||action==='start-content')&&(!point.can_check||point.in_use||running()||preview)||action==='cancel'&&!running()||action==='export'&&(!point.can_export||exportLive()||preview)||action==='export-cancel'&&!exportLive())return;
       busy=true;clearTimeout(timer);find('error').hidden=true;render();let submitted=false,refresh=false;
       try{
         const fresh=validPoint(await api(path,{signal:life.signal}),b);if(!life.valid()||!guard())return;
@@ -619,9 +641,10 @@ export function installHistory(ctx){
         }else if(action==='pin'||action==='unpin'){
           if(!fresh.can_pin||running()||action==='unpin'&&preview.revision!==fresh.revision)return;
           submitted=true;await mutate(path+'/pin',action==='pin'?{revision:fresh.revision,pinned:true}:{revision:preview.revision,pinned:false,token:preview.token},'POST',opts);refresh=true;
-        }else if(action==='start'){
-          if(!fresh.can_check||fresh.in_use)return;submitted=true;result=await mutate(path+'/check',{revision:fresh.revision,action:'start'},'POST',opts);
-          if(!life.valid()||!guard())return;check={id:result.id,saved:false,result:{kind:'manifest',state:'running'}};refresh=true;
+        }else if(action==='start'||action==='start-content'){
+          const depth=action==='start'?'manifest':'content';
+          if(!fresh.can_check||fresh.in_use)return;submitted=true;result=await mutate(path+'/check',{revision:fresh.revision,action:'start',depth},'POST',opts);
+          if(!life.valid()||!guard())return;check={id:result.id,saved:false,result:{kind:'manifest',depth,state:'running'}};refresh=true;
         }else if(action==='cancel'){
           const active=await api(path+'/check',opts);if(!life.valid()||!guard())return;if(active.id!==check.id||active.result.state!=='running'){check=active;throw changed(t('备份状态已变化，请刷新并重新确认。'));}
           submitted=true;await mutate(path+'/check',{action:'cancel',id:check.id},'POST',opts);refresh=true;
@@ -634,7 +657,7 @@ export function installHistory(ctx){
       finally{busy=false;if(life.valid()){render();schedule();}}
       if(refresh&&life.valid()&&guard()){preview=null;await onChanged();await load();}
     }
-    for(const [name,action] of [['pin','pin'],['unpin-confirm','unpin'],['check-start','start'],['check-cancel','cancel'],['export-start','export'],['export-cancel','export-cancel']])find(name).onclick=()=>perform(action);
+    for(const [name,action] of [['pin','pin'],['unpin-confirm','unpin'],['check-start','start'],['check-content','start-content'],['check-cancel','cancel'],['export-start','export'],['export-cancel','export-cancel']])find(name).onclick=()=>perform(action);
     find('unpin-discard').onclick=()=>{if(!busy){preview=null;render();}};find('refresh').onclick=load;find('delete').onclick=()=>deleteHistory(b.id);
     find('export-download').onclick=event=>{if(!life.valid()||!guard()||busy||downloadRequested||!exported?.can_download||Date.parse(exported.expires_at)<=Date.now()){event.preventDefault();return;}downloadRequested=true;schedule();queueMicrotask(()=>{if(life.valid())render();});};
     void load();
@@ -725,7 +748,7 @@ export function installHistory(ctx){
       `${danger('delete-current','删除当前备份')}<p class="gf">${T('永久删除 NAS 上的这份备份和已解包的文件，手机里的内容不受影响。')}</p>`:`<div class="gp" data-h="details"></div>`+
       `<div class="gh">${T('保留状态')}</div><div class="gp">${actionRow('pin','固定保留')}</div><p class="gf">${T('固定后，自动清理旧版本时会跳过这一份。')}</p>`+
       `<div data-h="unpin" hidden><p class="gf dn" data-h="unpin-warning"></p><div class="gp" data-h="affected"></div><div class="gp">${actionRow('unpin-confirm','确认取消固定','','dn')}${actionRow('unpin-discard','取消')}</div></div>`+
-      `<div class="gh">${T('清单检查')}</div><div class="gp"><div class="rw"><div class="rx">${T('检查记录')}<small class="wr" data-h="check-result" role="status"></small></div></div>${actionRow('check-start','开始清单检查')}${actionRow('check-cancel','停止检查','hidden')}</div><p class="gf">${T('清单检查会读取 NAS 上的元数据、清单及文件存在性，不验证全部文件内容，不写入手机。离开页面不会停止后台检查。')}</p>`+
+      `<div class="gh">${T('备份检查')}</div><div class="gp"><div class="rw"><div class="rx">${T('检查记录')}<small class="wr" data-h="check-result" role="status"></small></div></div>${actionRow('check-start','开始清单检查')}${actionRow('check-content','开始内容核验')}${actionRow('check-cancel','停止检查','hidden')}</div><p class="gf">${T('清单检查：核对清单中的每个文件都在、大小一致；大小不同只作提醒，常见于备份时仍在写入的数据库。')}</p><p class="gf">${T('内容核验：逐个读取文件并与清单记录的 SHA1 比对，耗时较长，在后台以低优先级运行，可随时停止；清单没有校验值的文件记为未核验。')}</p><p class="gf">${T('加密备份需要已保存的备份密码。两种检查都只读取 NAS，不写入手机，离开页面不会停止检查。')}</p>`+
       `<div class="gh">${T('下载备份')}</div><div class="gp">${actionRow('export-start','准备导出')}<div class="rw" data-h="export" hidden><div class="rx"><small class="wr" data-h="export-result" role="status"></small></div></div><a class="rw tap" data-h="export-download" download hidden><div class="rx nh-act">${T('下载备份')}</div></a>${actionRow('export-cancel','取消导出','hidden')}</div><p class="gf">${T('导出链接仅可使用一次，准备后 5 分钟内有效，不支持断点续传。加密备份导出后仍需原备份密码。服务器传输结束不代表浏览器已保存文件。')}</p>`+
       `${danger('delete','删除此版本')}<p class="gf" data-h="delete-reason" hidden></p>`,'');};
   A.deleteHistory=deleteHistory;A.archiveFiles=id=>ctx.go('archiveFiles',id);A.archiveManage=id=>ctx.go('archiveManage',id);A.deleteCurrent=deleteCurrent;A.unpackBackup=unpackBackup;A.archiveOperation=id=>{const op=recent.get(id);if(op)return operationStatus(op);};

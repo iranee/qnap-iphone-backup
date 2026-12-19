@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""取回仓库里没有存放的上游原样文件，清单在同目录的 fetch-upstream.json；只用标准库。"""
+"""核对或补齐与上游逐字节相同的文件，清单在同目录的 fetch-upstream.json；只用标准库。
+这些文件已随仓库存放，本脚本用于检查本地副本，或日后同步上游新版本时补齐缺失文件。"""
 import hashlib
 import io
 import json

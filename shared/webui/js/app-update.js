@@ -1,4 +1,4 @@
-import {t} from './i18n.js?v=1.0.0-20261213-native-1';
+import {t} from './i18n.js?v=1.1.0-20261219-native-1';
 
 const STEPS = {downloading: '正在下载更新…', installing: '正在安装更新…', restarting: '正在重启应用…'};
 const ERRORS = {
@@ -93,7 +93,7 @@ export function installAppUpdate(c) {
 
   function confirmApply() {
     if (!available() || progress) return;
-    alertx(t('更新到 {0}？', ver(status.latest)), t('更新时应用会重启，大约一分钟内打不开；已有备份和设置不受影响。'), [[t('取消')], [t('更新'), () => run(apply)]]);
+    alertx(t('更新到 {0}？', ver(status.latest)), t('更新时应用会重启\n大约一分钟内打不开\n已有备份和设置不受影响'), [[t('取消')], [t('更新'), () => run(apply)]]);
   }
 
   function packageSheet() {

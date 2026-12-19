@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=1.0.0-20261213-native-1';
+import { t } from './i18n.js?v=1.1.0-20261219-native-1';
 const STANDARD_WINDOWS = [30, 60, 120, 240, 480, 720];
 export const DEFAULT_HISTORY_RETENTION = 3;
 export const MAX_HISTORY_RETENTION = 10;

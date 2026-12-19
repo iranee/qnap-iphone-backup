@@ -1,0 +1,10 @@
+{
+  "manifest_url": "https://raw.githubusercontent.com/iranee/qnap-iphone-backup/main/version.json",
+  "release_prefix": "https://github.com/iranee/qnap-iphone-backup/releases/",
+  "allowed_hosts": [
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com"
+  ],
+  "local_test": false
+}

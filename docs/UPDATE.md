@@ -117,6 +117,14 @@ wc -c < iPhoneBackup_<版本>_x86_64_hot.tar.gz
 2. 确认附件都能下载，地址和清单里写的一致。
 3. 最后再提交 `version.json`。顺序反过来的话，已安装的应用会在附件还不存在时就收到更新提示。
 
-## 仓库里现在的 `version.json`
+## 清单从哪里来
 
-仓库里这份清单按 1.0.0 填写，其中 `published_at`、`release_notes`、`hot_update.x86_64.sha256`（64 个 0）和 `size`（1）是占位值。正式发布 1.0.0 之前要把它们换成真实内容，否则热更新下载后会因为校验不符被丢弃。
+清单里的 `sha256` 和 `size` 必须出自挂在这一版上的那个热更新包。打包完成后运行：
+
+```sh
+python3 tools/make-version-json.py --from <版本>
+```
+
+它读取 `qpkg.cfg` 的版本号、`CHANGELOG.md` 里这一版的内容和 `build/` 下的热更新包，生成 `build/version.json`。发布时把这份文件的内容放到仓库根目录的 `version.json`。
+
+每次重新打包，热更新包的 SHA-256 都会变，清单要跟着重新生成，不能拿另一次打包的清单来用。

@@ -1,5 +1,5 @@
-import {createNativeHistoryMedia} from './native-platform.js?v=1.0.0-20261213-native-1';
-import {APIError} from './native-api.js?v=1.0.0-20261213-native-1';
+import {createNativeHistoryMedia} from './native-platform.js?v=1.1.0-20261219-native-1';
+import {APIError} from './native-api.js?v=1.1.0-20261219-native-1';
 
 export function liveNativeMediaURL(device, name, operation, origin = globalThis.location?.origin) {
   if (!/^[A-Za-z0-9-]{1,128}$/.test(device) || !['preview','thumbnail','download'].includes(operation) || typeof name !== 'string' || name.length > 1024 || !name.startsWith('DCIM/') || /[\\\u0000-\u001f\u007f]/.test(name) || name.split('/').some(part=>!part || part==='.' || part==='..') || name.split('/').length > 4 || !/\.(?:jpe?g|png|gif|webp|heic|heif|mp4|m4v|mov)$/i.test(name)) throw new APIError('Invalid phone media path.',400);

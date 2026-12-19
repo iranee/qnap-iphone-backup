@@ -1,5 +1,5 @@
-import {t} from './i18n.js?v=1.0.0-20261213-native-1';
-import {active,bytes,escapeHTML as esc,icon} from './ui.js?v=1.0.0-20261213-native-1';
+import {t} from './i18n.js?v=1.1.0-20261219-native-1';
+import {active,bytes,escapeHTML as esc,icon} from './ui.js?v=1.1.0-20261219-native-1';
 
 // The server confirms this boundary after the engine and local metadata checks.
 // A transport change, phase name or 100% counter is never sufficient evidence.

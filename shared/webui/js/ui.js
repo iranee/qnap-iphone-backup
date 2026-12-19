@@ -1,5 +1,5 @@
-import { getLocale, t } from './i18n.js?v=1.0.0-20261213-native-1';
-import { setupFocusModality } from './focus.js?v=1.0.0-20261213-native-1';
+import { getLocale, t } from './i18n.js?v=1.1.0-20261219-native-1';
+import { setupFocusModality } from './focus.js?v=1.1.0-20261219-native-1';
 
 export const $ = (selector, node = document) => node.querySelector(selector);
 export const $$ = (selector, node = document) => [...node.querySelectorAll(selector)];
@@ -71,6 +71,17 @@ export async function copyText(value,{clipboard=globalThis.navigator?.clipboard,
  const input=document.createElement('textarea');input.value=value;input.readOnly=true;input.setAttribute('aria-label',t("待复制的文字"));input.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;';
  try{document.body.append(input);input.select();if(!document.execCommand('copy'))throw new Error(t("浏览器未能写入剪贴板。"));}
  finally{input.remove();previous?.focus?.({preventScroll:true});if(selection){selection.removeAllRanges();for(const range of ranges)selection.addRange(range);}}
+}
+export function afterTransition(element, property, done) {
+  const style = getComputedStyle(element);
+  const times = value => value.split(',').map(part => parseFloat(part) * (part.trim().endsWith('ms') ? 1 : 1000));
+  const durations = times(style.transitionDuration), delays = times(style.transitionDelay);
+  const duration = Math.max(0, ...style.transitionProperty.split(',').map((name, i) => name.trim() === property || name.trim() === 'all' ? durations[i % durations.length] + delays[i % delays.length] : 0));
+  let timer;
+  const finish = () => { clearTimeout(timer); element.removeEventListener('transitionend', end); done(); };
+  const end = event => { if (event.target === element && event.propertyName === property) finish(); };
+  element.addEventListener('transitionend', end);
+  timer = setTimeout(finish, duration ? duration + 50 : 0);
 }
 let dialogVisibilityChanged = () => {};
 function addDialogResizeHandle(card) {

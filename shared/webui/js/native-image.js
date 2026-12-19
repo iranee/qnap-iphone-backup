@@ -29,7 +29,7 @@ export async function decodeNativeImage(blob, {signal, thumbnail = false} = {}) 
       const abort = () => finish(new DOMException('Aborted','AbortError'));
       try {
         if (reuse && idle) { clearTimeout(idleTimer); worker = idle; idle = null; }
-        else worker = new Worker(new URL('./native-heic-worker.js?v=1.0.0-20261213-native-1',import.meta.url));
+        else worker = new Worker(new URL('./native-heic-worker.js?v=1.1.0-20261219-native-1',import.meta.url));
         worker.onmessage = event => {
           const result = event.data;
           if (!result?.ok) finish(imageError(workerErrors.has(result?.code)?result.code:'heic_decode_failed'));

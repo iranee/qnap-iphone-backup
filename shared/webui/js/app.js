@@ -1,28 +1,29 @@
-import {api,openSession,mutate} from './api.js?v=1.0.0-20261213-native-1';
-import {t,getLocale,saveLocalePreference} from './i18n.js?v=1.0.0-20261213-native-1';
-import {escapeHTML as esc,bytes,date,stateLabel,active,batteryIcon} from './ui.js?v=1.0.0-20261213-native-1';
-import {deviceModelName,deviceOSName} from './device-models.js?v=1.0.0-20261213-native-1';
-import {deviceKind,deviceArtwork,deviceArtworkAttributes,deviceThumbnailHTML,shortDeviceModel} from './device-presentation.js?v=1.0.0-20261213-native-1';
-import {storagePathLabel} from './storage-location.js?v=1.0.0-20261213-native-1';
-import {install} from './more.js?v=1.0.0-20261213-native-1';
-import {installEdgeBack} from './edge-back.js?v=1.0.0-20261213-native-1';
-import {backupView,sameBackupRecords,backupDisplayDeviceId,backupAvailable,backupVerificationLabel,canCancelTask,primaryDeviceTask,recentBackupFailure} from './backup-model.js?v=1.0.0-20261213-native-1';
-import {createTaskHistory} from './task-history.js?v=1.0.0-20261213-native-1';
-import {taskKindLabel,taskStateLabel} from './prepared-view.js?v=1.0.0-20261213-native-1';
-import {historySettings,backupPreparationNotice,historyPolicySaveIsComplete,currentOnlyNotice,HISTORY_RETENTION_LABEL,DEFAULT_HISTORY_RETENTION,MAX_HISTORY_RETENTION} from './settings-view.js?v=1.0.0-20261213-native-1';
-import {isIdentityError} from './identity-error.js?v=1.0.0-20261213-native-1';
-import {backupCancelWarning,backupConnectionNoticeHTML,wifiReconnectHint} from './backup-handoff.js?v=1.0.0-20261213-native-1';
-import {createHomeScreenPreview} from './home-screen-preview.js?v=1.0.0-20261213-native-1';
-import {renderTaskProgress,taskProgressBrief,policyProgressBrief} from './task-view.js?v=1.0.0-20261213-native-1';
-import {deviceAttentionHTML} from './task-attention.js?v=1.0.0-20261213-native-1';
-import {installWorkflow} from './workflow.js?v=1.0.0-20261213-native-1';
-import {installHistory} from './history.js?v=1.0.0-20261213-native-1';
-import {postRestoreState,postRestoreSummary} from './post-restore.js?v=1.0.0-20261213-native-1';
-import {installAppUpdate} from './app-update.js?v=1.0.0-20261213-native-1';
-import {installNotifications} from './notifications-view.js?v=1.0.0-20261213-native-1';
+import {api,openSession,mutate} from './api.js?v=1.1.0-20261219-native-1';
+import {t,getLocale,saveLocalePreference} from './i18n.js?v=1.1.0-20261219-native-1';
+import {escapeHTML as esc,bytes,date,stateLabel,active,batteryIcon,afterTransition} from './ui.js?v=1.1.0-20261219-native-1';
+import {deviceModelName,deviceOSName} from './device-models.js?v=1.1.0-20261219-native-1';
+import {deviceKind,deviceArtwork,deviceArtworkAttributes,deviceThumbnailHTML,shortDeviceModel} from './device-presentation.js?v=1.1.0-20261219-native-1';
+import {storagePathLabel} from './storage-location.js?v=1.1.0-20261219-native-1';
+import {install} from './more.js?v=1.1.0-20261219-native-1';
+import {installEdgeBack} from './edge-back.js?v=1.1.0-20261219-native-1';
+import {backupView,sameBackupRecords,backupDisplayDeviceId,backupAvailable,backupVerificationLabel,canCancelTask,primaryDeviceTask,recentBackupFailure} from './backup-model.js?v=1.1.0-20261219-native-1';
+import {createTaskHistory} from './task-history.js?v=1.1.0-20261219-native-1';
+import {taskKindLabel,taskStateLabel} from './prepared-view.js?v=1.1.0-20261219-native-1';
+import {historySettings,backupPreparationNotice,historyPolicySaveIsComplete,currentOnlyNotice,HISTORY_RETENTION_LABEL,DEFAULT_HISTORY_RETENTION,MAX_HISTORY_RETENTION} from './settings-view.js?v=1.1.0-20261219-native-1';
+import {isIdentityError} from './identity-error.js?v=1.1.0-20261219-native-1';
+import {backupCancelWarning,backupConnectionNoticeHTML,wifiReconnectHint} from './backup-handoff.js?v=1.1.0-20261219-native-1';
+import {createHomeScreenPreview} from './home-screen-preview.js?v=1.1.0-20261219-native-1';
+import {renderTaskProgress,taskProgressBrief,policyProgressBrief} from './task-view.js?v=1.1.0-20261219-native-1';
+import {deviceAttentionHTML} from './task-attention.js?v=1.1.0-20261219-native-1';
+import {installWorkflow} from './workflow.js?v=1.1.0-20261219-native-1';
+import {installHistory} from './history.js?v=1.1.0-20261219-native-1';
+import {postRestoreState,postRestoreSummary} from './post-restore.js?v=1.1.0-20261219-native-1';
+import {installAppUpdate} from './app-update.js?v=1.1.0-20261219-native-1';
+import {installNotifications} from './notifications-view.js?v=1.1.0-20261219-native-1';
+import {renderMarkdown} from './markdown.js?v=1.1.0-20261219-native-1';
 
 if(!document.querySelector('link[data-next-style]')){
-  const style=document.createElement('link');style.rel='stylesheet';style.dataset.nextStyle='';style.href=new URL('../css/app.css?v=1.0.0-20261213-native-1',import.meta.url).href;document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.dataset.nextStyle='';style.href=new URL('../css/app.css?v=1.1.0-20261219-native-1',import.meta.url).href;document.head.append(style);
 }
 
 const $=s=>document.querySelector(s),SC=$('#sc'),el=(t,c,h)=>{const e=document.createElement(t);e.className=c||'';if(h!=null)e.innerHTML=h;return e};
@@ -87,7 +88,7 @@ function linkLabel(d){
   return trustPending(d)?t('等待信任'):t('正在确认连接');
 }
 
-const row=(h,o={})=>`<div class="rw${o.a?' tap':''}${o.on?' sel':''}" ${o.a?`data-a="${esc(o.a)}" role="button" tabindex="0"`:''}>${o.i?`<span class="ri" style="background:${o.i[1]}">${o.i[2]||ic(o.i[0],17)}</span>`:''}<div class="rx ${o.d?'dn':''}">${h}${o.s?`<small>${o.s}</small>`:''}</div>${o.v!=null&&o.v!==''?`<span class="rv">${o.v}</span>`:''}${o.x||''}${o.a&&!o.nc?`<span class="cv">${ic('chev',14)}</span>`:''}</div>`;
+const row=(h,o={})=>`<div class="rw${o.a?' tap':''}${o.on?' sel':''}${o.c?' '+o.c:''}" ${o.a?`data-a="${esc(o.a)}" role="button" tabindex="0"`:''}>${o.i?`<span class="ri" style="background:${o.i[1]}">${o.i[2]||ic(o.i[0],17)}</span>`:''}<div class="rx ${o.d?'dn':''}">${h}${o.s?`<small>${o.s}</small>`:''}</div>${o.v!=null&&o.v!==''?`<span class="rv">${o.v}</span>`:''}${o.x||''}${o.a&&!o.nc?`<span class="cv">${ic('chev',14)}</span>`:''}</div>`;
 const grp=(r,f='',h='')=>r.length?`${h?`<div class="gh">${h}</div>`:''}<div class="gp">${r.join('')}</div>${f?`<div class="gf">${f}</div>`:''}`:'';
 const note=(title,text,extra='')=>`<div class="cd"><h3>${title}</h3><p${extra?'':' style="margin:0"'}>${text}</p>${extra}</div>`;
 const recordsFailed=id=>!!S.backupError||(id?S.backupUnreadable.includes(id):S.backupUnreadable.length>0);
@@ -247,7 +248,7 @@ set:()=>{
   if(!d)return [t('设置'),note(T('还没有设备'),T('添加设备后，这里可以调整它的备份方式和保存位置。')),{}];
   if(!c)return [t('设置'),waiting(T('正在读取设置…'))+grp([encryptionRow(d)],'',T('存储与安全')),{}];
   const keep=historySettings(c),history=keep.backupPolicy==='history',policyLocked=policyEditBlocked();
-  return [t('设置'),grp([row(T('自动备份'),{v:T(c.schedule?.enabled?'已开启':'未开启'),a:'go:auto',i:['cal','#34c759']}),...(Number.isInteger(c.manualMinBattery)?[row(T('手动备份最低电量'),{s:T('接上电源就不看电量'),v:c.manualMinBattery?c.manualMinBattery+'%':T('不限制'),a:'manualbat:preset',i:['bat','#30b0c7']})]:[]),row(T('备份模式'),{v:T(history?'保留多个版本':'仅保留当前'),a:policyLocked?'':'pick:mode',i:['arch','#ff9f0a']}),...(history?[row(T(HISTORY_RETENTION_LABEL),{v:keep.retention,x:`<div class="stp"><button data-a="keep:-1"${policyLocked?' disabled':''} aria-label="${T('减少')}">−</button><button data-a="keep:1"${policyLocked?' disabled':''} aria-label="${T('增加')}">+</button></div>`,i:['clock','#0a84ff']})]:[])],history?T('没变的文件用硬链接共用，不多占空间。')+' '+T('保存后立即生效；超出保留数量的旧版本在下次备份成功后清理。'):T('保存后立即生效；已有的历史版本会保留，可在备份记录里查看和管理。'),T('备份与版本'))+grp([row(T('保存位置'),{v:esc(c.storage?.displayLabel||t('尚未选择')),a:'store',i:['folder','#0a84ff']}),row(T('迁移备份文件'),{a:c.storage?'transfer':'',i:['out','#ff9500']}),row(T('备份目录测速'),{a:c.storage?'storagespeed':'',i:['bolt','#34c759']}),encryptionRow(d)],c.native?.portableConfigError?esc(t(c.native.portableConfigError)):'',T('存储与安全'))+grp([row(T('连接方式'),{v:esc(workflow.connectionModeLabel(c)),a:'go:workflowConnections',i:['phone','#8e8e93']}),row(T('设备信息'),{i:['info','#8e8e93'],a:'go:info'})] ,'',T('设备授权'))+workflow.restoreStatus(d)+workflow.holdStatus(d)+grp([row(T('移除此设备（保留备份）'),{i:['rm','var(--rd)'],d:1,a:'rmdev',nc:1})],T('移除后暂停自动备份，已有备份不会被删除。')),{}];
+  return [t('设置'),grp([row(T('自动备份'),{v:T(c.schedule?.enabled?'已开启':'未开启'),a:'go:auto',i:['cal','#34c759']}),...(Number.isInteger(c.manualMinBattery)?[row(T('手动备份最低电量'),{s:T('接上电源就不看电量'),v:c.manualMinBattery?c.manualMinBattery+'%':T('不限制'),a:'manualbat:preset',i:['bat','#30b0c7']})]:[]),row(T('备份模式'),{v:T(history?'保留多个版本':'仅保留当前'),a:policyLocked?'':'pick:mode',i:['arch','#ff9f0a']}),...(history?[row(T(HISTORY_RETENTION_LABEL),{v:keep.retention,x:`<div class="stp"><button data-a="keep:-1"${policyLocked?' disabled':''} aria-label="${T('减少')}">−</button><button data-a="keep:1"${policyLocked?' disabled':''} aria-label="${T('增加')}">+</button></div>`,i:['clock','#0a84ff']})]:[])],history?T('没变的文件用硬链接共用，不多占空间。')+' '+T('保存后立即生效；超出保留数量的旧版本在下次备份成功后清理。'):T('保存后立即生效；已有的历史版本会保留，可在备份记录里查看和管理。'),T('备份与版本'))+grp([row(T('保存位置'),{v:esc(c.storage?.displayLabel||t('尚未选择')),a:'store',c:'two',i:['folder','#0a84ff']}),row(T('迁移备份文件'),{a:c.storage?'transfer':'',i:['out','#ff9500']}),row(T('备份目录测速'),{a:c.storage?'storagespeed':'',i:['bolt','#34c759']}),encryptionRow(d)],c.native?.portableConfigError?esc(t(c.native.portableConfigError)):'',T('存储与安全'))+grp([row(T('连接方式'),{v:esc(workflow.connectionModeLabel(c)),a:'go:workflowConnections',i:['phone','#8e8e93']}),row(T('设备信息'),{i:['info','#8e8e93'],a:'go:info'})] ,'',T('设备授权'))+workflow.restoreStatus(d)+workflow.holdStatus(d)+grp([row(T('移除此设备（保留备份）'),{i:['rm','var(--rd)'],d:1,a:'rmdev',nc:1})],T('移除后暂停自动备份，已有备份不会被删除。')),{}];
 },
 devs:()=>{
   if(S.setup)return [t('选择默认备份目录'),setupCard(),{}];
@@ -257,6 +258,7 @@ devs:()=>{
   const list=S.devices.length?`<div class="device-cards">${S.devices.map(deviceCard).join('')}</div>`:startupMessage()?'':note(T('还没有设备'),T('添加设备后，按提示连接手机就能开始备份。'),`<button class="bt" data-a="add">${T('添加设备')}</button>`);
   return [title,list,o];
 },
+about:()=>[t('关于'),!S.about?waiting(T('正在读取…')):S.about.html?`<div class="gp about-md">${S.about.html}</div>`:note(T('读不到“关于”的内容'),T('NAS 上的 about.md 文件可能缺失或暂时无法读取。'),`<button class="bt g" data-a="aboutreload">${T('重试')}</button>`),{back:t('系统设置')}],
 sys:()=>{
   let store='';
   if(S.storageOn){
@@ -264,11 +266,12 @@ sys:()=>{
     const pending=v?.saved_root&&v.saved_root!==v.active_root&&!v.setup?' '+t('新位置将在应用重启后使用：{0}',v.saved_root):'';
     store=grp([row(`${T('默认备份目录')}<small class="wr">${esc(dir)}</small>`,{a:'sysdir',i:['nas','#30b0c7']})],esc(t('存放配置和配对资料。更改后需重启应用，旧数据保留。')+pending),T('系统存储'));
   }
-  const devices=grp([...S.devices.map(d=>devRow(d,'devset:'+d.id)),...(S.removed?[row(T('已移除设备'),{v:S.removed,a:'go:gone',i:['phone','#8e8e93']})]:[])],S.devices.length?T('点设备可调整备份方式、保存位置或移除设备。'):'',T('设备管理'));
-  const backup=grp([row(T('全部备份记录'),{a:'go:allbk',i:['arch','#34c759']})],T('选择备份版本后，可以直接恢复到设备。'),T('记录与备份'));
-  const general=grp([...(S.status?.version?[row(T('应用版本'),{v:'V'+esc(S.status.version),s:T('界面版本 {0}','V1.0.0'),i:['info','#8e8e93']})]:[]),updates.row(),row(T('语言'),{v:getLocale()==='zh-CN'?'简体中文':'English',a:'pick:lang',i:['globe','#5e5ce6']}),row(T('外观'),{s:T(themeLabel(themeMode())),i:['sun','#007aff'],x:themeRocker()}),row(T('通知设置'),{a:'notifications',i:['bell','#ff3b30']}),row(T('手机扫码打开'),{a:'qr',i:['qr','#34c759']}),row(T('日志与诊断'),{a:'go:logs',i:['list','#8e8e93']}),...(S.accountOn?[row(T('用户'),{v:S.auth?esc(S.user?.name||''):T('未开启登录'),a:'account',i:['lock','#ff9500']})]:[]),...(S.auth?[row(T('退出登录'),{a:'logout',i:['out','#8e8e93'],nc:1})]:[])],'',T('通用'));
+  const about=grp([row(T('关于'),{a:'go:about',i:['info','#007aff']})]);
+  const backup=grp([row(T('全部备份记录'),{a:'go:allbk',i:['arch','#34c759']}),...(S.removed?[row(T('已移除设备'),{v:S.removed,a:'go:gone',i:['phone','#8e8e93']})]:[])],T('选择备份版本后，可以直接恢复到设备。'),T('记录与备份'));
+  const glass=!!(globalThis.IPhoneBackupTheme?.glass?.()??true),glassText=[T('纯色卡片，更省电'),T('半透明磨砂卡片和柔光背景')];
+  const general=grp([...(S.status?.version?[row(T('应用版本'),{v:'V'+esc(S.status.version),s:T('界面版本 {0}','V1.0.0'),i:['info','#8e8e93']})]:[]),updates.row(),row(T('语言'),{v:getLocale()==='zh-CN'?'简体中文':'English',a:'pick:lang',i:['globe','#5e5ce6']}),row(T('外观'),{s:T(themeLabel(themeMode())),i:['sun','#007aff'],x:themeRocker()}),row(T('液态玻璃'),{s:glassText[+glass],i:['app','#32ade6'],x:`<button type="button" class="sw${glass?' on':''}" data-a="glass" role="switch" aria-label="${T('液态玻璃')}" aria-checked="${glass}" data-off="${glassText[0]}" data-on="${glassText[1]}"></button>`}),row(T('通知设置'),{a:'notifications',i:['bell','#ff3b30']}),row(T('访问范围'),{v:T(S.networkAccess==='wan'?'允许外网访问':'仅局域网'),a:'pick:access',i:['globe','#30b0c7']}),row(T('手机扫码打开'),{a:'qr',i:['qr','#34c759']}),row(T('日志与诊断'),{a:'go:logs',i:['list','#8e8e93']}),...(S.accountOn?[row(T('用户'),{v:S.auth?esc(S.user?.name||''):T('未开启登录'),a:'account',i:['lock','#ff9500']})]:[]),...(S.auth?[row(T('退出登录'),{a:'logout',i:['out','#8e8e93'],nc:1})]:[])],'',T('通用'));
   const adopt=grp([row(T('从备份文件夹导入'),{a:'importdir',i:['dl','#5856d6']})],T('重装应用或更换 NAS 后，用它找回设备和备份记录。'),T('已有备份'));
-  return [t('系统设置'),devices+backup+adopt+store+general,{}];
+  return [t('系统设置'),about+general+backup+adopt+store,{}];
 },
 gone:()=>[t('已移除设备'),S.gone?grp(S.gone.map(g=>row(esc(g.name||g.displayName||t('未命名设备')),{a:'back1:'+g.id,i:['phone','#8e8e93']})),T('点设备可重新添加或彻底移除记录，备份文件都会保留。'))||note(T('没有已移除的设备'),''):waiting(T('正在读取已移除设备…')),{back:t('系统设置')}]};
 
@@ -338,12 +341,12 @@ function screen(){
   const idle=S.tab==='home'&&S.st.length===1&&!SC.classList.contains('lk')&&!S.busy&&!document.hidden;
   paintScreen(screenPreview.update(pick,!!job(),{pauseLoading:!idle}));
 }
-function go(n,arg,dev=S.dev){changeDevice(dev);S.st.push({n,arg,dev:S.dev});rememberNavigation();const e=mk(S.st.at(-1));e.classList.add('in');SC.append(e);e.wire?.(e);requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.remove('in')))}
+function go(n,arg,dev=S.dev){changeDevice(dev);S.st.push({n,arg,dev:S.dev});rememberNavigation();const e=mk(S.st.at(-1));e.classList.add('in');SC.append(e);e.wire?.(e);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(e.isConnected&&!e.classList.contains('out'))e.classList.remove('in')}))}
 function back(){
   const frame=S.st.at(-1);if(!frame)return;
   const dev=S.dev;
   if(S.st.length===1){const origin=frame.origin;if(!origin)return nav('devs');nav(origin.tab,origin.dev,false,origin)}
-  else{const e=pages().at(-1);S.st.pop();changeDevice(S.st.at(-1).dev);rememberNavigation();e.classList.add('in','out');setTimeout(()=>e.remove(),420);draw();resumePage()}
+  else{const e=pages().at(-1);S.st.pop();changeDevice(S.st.at(-1).dev);rememberNavigation();e.classList.add('in','out');afterTransition(e,'transform',()=>e.remove());draw();resumePage()}
   if(dev!==S.dev&&isDev(S.tab))run(async()=>{await loadSettings();draw()});
 }
 function openPage(open,arg){const frame=S.st.at(-1),tab=S.tab,dev=S.dev;return run(()=>S.st.at(-1)===frame&&S.tab===tab&&S.dev===dev?open(arg):undefined)}
@@ -359,10 +362,11 @@ function draw(force){
 let toastTimer;
 function toast(h,ms=2400){document.querySelectorAll('.tt').forEach(x=>x.remove());const e=el('div','tt',h);e.setAttribute('role','status');SC.append(e);requestAnimationFrame(()=>e.classList.add('on'));clearTimeout(toastTimer);toastTimer=setTimeout(()=>{e.classList.remove('on');setTimeout(()=>e.remove(),500)},ms)}
 function lock(){const kids=[...SC.children],top=kids.findLast(x=>x.matches('.shw:not(.off)'));SC.classList.toggle('lk',!!top);for(const x of kids)x.inert=!!top&&x!==top&&!x.classList.contains('tt')}
-function sheet(h,c=''){const s=el('div','shw',`<div class="bk"></div><div class="shp ${c}"><i class="gr"></i>${h}</div>`);SC.append(s);lock();requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add('on')));s.querySelector('.bk').onclick=()=>shut(s);return s}
-const shut=s=>{s.classList.remove('on');s.classList.add('off');lock();setTimeout(()=>s.remove(),450)};
+function revealSheet(s){s.returnFocus=document.activeElement;SC.append(s);lock();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(s.isConnected&&!s.classList.contains('off'))s.classList.add('on')}));return s}
+function sheet(h,c=''){const s=el('div','shw',`<div class="bk"></div><div class="shp ${c}"><i class="gr"></i>${h}</div>`);revealSheet(s);s.querySelector('.bk').onclick=()=>shut(s);return s}
+const shut=s=>{if(s.classList.contains('off'))return;if(s.contains(document.activeElement))document.activeElement.blur();s.classList.remove('on');s.classList.add('off');lock();afterTransition(s.querySelector('.shp,.am'),'transform',()=>{s.remove();const f=s.returnFocus;if(f?.isConnected&&!f.closest('[inert],.off'))f.focus({preventScroll:true})})};
 function asheet(text,items){const s=sheet(`${text?`<p style="margin:0 0 8px">${esc(text)}</p>`:''}<div class="gp">${items.map((x,i)=>`<button class="rw tap ${x[2]?'dn':''}" data-i="${i}">${esc(x[0])}</button>`).join('')}</div><div class="gp"><button class="rw tap" data-i="x"><b>${T('取消')}</b></button></div>`,'as');s.querySelectorAll('button').forEach(b=>b.onclick=()=>{shut(s);if(b.dataset.i!=='x')setTimeout(items[b.dataset.i][1],200)})}
-function alertx(title,text,buttons){const s=el('div','shw',`<div class="bk"></div><div class="am" role="alertdialog"><b>${esc(title)}</b><p>${esc(text)}</p><div>${buttons.map((b,i)=>`<button data-i="${i}" class="${b[2]||''}">${esc(b[0])}</button>`).join('')}</div></div>`);SC.append(s);lock();requestAnimationFrame(()=>s.classList.add('on'));s.querySelectorAll('button').forEach(b=>b.onclick=()=>{shut(s);buttons[b.dataset.i][1]?.()});return s}
+function alertx(title,text,buttons){const s=el('div','shw',`<div class="bk"></div><div class="am" role="alertdialog"><b>${esc(title)}</b><p>${esc(text)}</p><div>${buttons.map((b,i)=>`<button data-i="${i}" class="${b[2]||''}">${esc(b[0])}</button>`).join('')}</div></div>`);revealSheet(s);s.querySelectorAll('button').forEach(b=>b.onclick=()=>{shut(s);buttons[b.dataset.i][1]?.()});return s}
 function pick(title,options,current,done){const s=sheet(`<h3>${esc(title)}</h3><div class="gp" style="margin-top:12px">${options.map(([k,label,sub],i)=>`<button class="rw tap" data-i="${i}"><div class="rx">${esc(label)}${sub?`<small>${esc(sub)}</small>`:''}</div>${k===current?`<span class="ck2">${ic('check',20)}</span>`:''}</button>`).join('')}</div>`);s.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{shut(s);done(options[b.dataset.i][0])})}
 
 function fail(error){
@@ -487,6 +491,21 @@ async function accountReq(method,body){
   if(!r.ok||v.error){const text=typeof v.error==='string'&&v.error?v.error:v.message,e=new Error(text?t(text):t('操作失败'));e.status=r.status;e.code=v.code;throw e}
   return v;
 }
+async function accessReq(scope){
+  const r=await fetch('/api/preferences/network-access',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json','Content-Type':'application/json','X-IPhoneBackup-CSRF':csrf},body:JSON.stringify({scope}),signal:AbortSignal.timeout(30000)});
+  const v=await r.json().catch(()=>({}));
+  if(!r.ok||v.error){const text=typeof v.error==='string'&&v.error?v.error:v.message,e=new Error(text?t(text):t('操作失败'));e.status=r.status;e.code=v.code;throw e}
+  return v;
+}
+function pickAccess(){
+  const save=async v=>{try{await accessReq(v);S.networkAccess=v;draw();toast(T('已保存'))}catch(error){fail(error)}};
+  return pick(t('访问范围'),[['lan',t('仅局域网'),t('只有家里网络或 VPN 里的设备能打开。')],['wan',t('允许外网访问'),t('通过端口转发等方式从外网也能打开。连接没有加密，建议先开启登录。')]],S.networkAccess,v=>{
+    if(v===S.networkAccess)return;
+    if(v==='wan')return alertx(t('允许外网访问'),t('允许外网访问后，知道地址的人都能尝试打开这个页面，连接没有加密。')+(S.auth?'':(getLocale()==='zh-CN'?'':' ')+t('你还没有开启登录，建议先在“用户”里设置用户名和密码。')),[[t('返回')],[t('允许外网访问'),()=>save(v),'dn']]);
+    if(S.clientLocal===false)return alertx(t('改为仅局域网'),t('改为仅局域网后，你现在这个连接会立即断开，之后只能在家里的网络中打开。'),[[t('返回')],[t('改为仅局域网'),()=>save(v),'dn']]);
+    return save(v);
+  });
+}
 async function signOut(){
   const r=await fetch('/logout',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'manual',headers:{'X-IPhoneBackup-CSRF':csrf},signal:AbortSignal.timeout(30000)});
   if(r.type!=='opaqueredirect'&&!r.ok)throw new Error(t('退出登录没有成功，请刷新页面后重试。'));
@@ -499,7 +518,7 @@ async function loadStore(){
   draw();
 }
 async function boot(){
-  try{const s=await openSession();S.user=s.user;S.identityGeneration++;S.auth=s.auth_enabled===true;S.accountOn=s.account_supported===true;S.storageOn=s.storage_enabled===true;csrf=s.csrf||''}
+  try{const s=await openSession();S.user=s.user;S.identityGeneration++;S.auth=s.auth_enabled===true;S.accountOn=s.account_supported===true;S.storageOn=s.storage_enabled===true;S.networkAccess=s.network_access==='wan'?'wan':'lan';S.clientLocal=s.client_local===true;csrf=s.csrf||''}
   catch(error){if(isIdentityError(error)||error?.status===401){location.assign('/login');return}S.error=errorText(error);draw();return}
   if(S.setup){loadStore().catch(()=>location.assign('/login'));return}
   await reload();
@@ -599,6 +618,15 @@ async function leaveGone(id,how,done){
   if(S.gone.length)draw();else back();
   toast(done);
 }
+async function loadAbout(){
+  let html='';
+  for(const url of [...(getLocale()==='en'?[new URL('./about.en.md?v=1.1.0-20261219-native-1',import.meta.url)]:[]),new URL('./about.md?v=1.1.0-20261219-native-1',import.meta.url)]){
+    try{const response=await fetch(url,{cache:'no-cache'});if(response.ok)html=renderMarkdown(await response.text(),1)}catch{}
+    if(html)break;
+  }
+  S.about={html};draw();
+}
+function openAbout(){S.about=null;go('about');return loadAbout()}
 
 function openDev(id,to){
   if(!S.devices.some(d=>d.id===id))return;
@@ -608,8 +636,8 @@ function openDev(id,to){
   if(!same||!cfg())run(async()=>{await loadSettings();draw()});
 }
 const RESUME={};
-const OPEN={gone:()=>openRemoved(),sys:async()=>{nav('sys');updates.refresh();await loadStore()}};
-const loadQR=()=>window.IPhoneBackupQR?Promise.resolve():new Promise((ok,no)=>{const s=el('script');s.src=new URL('./qrcode.js?v=1.0.0-20261213-native-1',import.meta.url).href;s.onload=ok;s.onerror=()=>no(new Error(t('请稍后重试。')));document.head.append(s)});
+const OPEN={gone:()=>openRemoved(),about:()=>openAbout(),sys:async()=>{nav('sys');updates.refresh();await loadStore()}};
+const loadQR=()=>window.IPhoneBackupQR?Promise.resolve():new Promise((ok,no)=>{const s=el('script');s.src=new URL('./qrcode.js?v=1.1.0-20261219-native-1',import.meta.url).href;s.onload=ok;s.onerror=()=>no(new Error(t('请稍后重试。')));document.head.append(s)});
 async function copyText(text){
   if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text);
   // 用 http 地址访问 NAS 时浏览器不提供剪贴板接口
@@ -657,7 +685,7 @@ tab:selectTab,back,pagereload:()=>location.reload(),refresh:()=>run(reload),relo
    finally{taskPaging=false;draw()}
  }),
 go:r=>{const i=r.indexOf(':'),n=i<0?r:r.slice(0,i),arg=i<0?'':r.slice(i+1);if(n==='bkd'&&SC.classList.contains('dk')&&S.tab==='bk'&&S.st.length===1){S.bsel=arg;return draw()}if(n==='logs'){if(S.st.at(-1)?.n!=='logs')go('logs');return run(OPEN.logs)}if(OPEN[n])return openPage(OPEN[n],arg);go(n,arg)},
-dev:id=>openDev(id,isDev(S.tab)?S.tab:'home'),devbk:id=>{const b=S.backups.find(x=>x.id===id);if(!b)return;openDev(backupDisplayDeviceId(b),'bk');S.bsel=id;draw()},devset:id=>openDev(id,'set'),
+dev:id=>openDev(id,id===S.dev&&isDev(S.tab)?S.tab:'home'),devbk:id=>{const b=S.backups.find(x=>x.id===id);if(!b)return;openDev(backupDisplayDeviceId(b),'bk');S.bsel=id;draw()},
 backup:()=>S.recordsWait||recordsFailed(S.dev)?fail(new Error(t('备份记录暂时无法读取'))):backupSheet(),cancel:id=>cancelTask(id),task:id=>run(()=>taskSheet(id)),
 policy:id=>{
   if(!S.devices.some(d=>d.id===id))return;
@@ -673,11 +701,20 @@ theme:(m,x)=>{
   g.dataset.mode=now;g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a==='theme:'+now)));
   if(label)label.textContent=t(themeLabel(now));
 },
+glass:(r,x)=>{
+  const read=()=>!!(window.IPhoneBackupTheme?.glass?.()??true);
+  window.IPhoneBackupTheme?.setGlass?.(!read());
+  const now=read(),label=x.closest('.rw')?.querySelector('.rx small');
+  x.classList.toggle('on',now);x.setAttribute('aria-checked',String(now));
+  if(label)label.textContent=x.dataset[now?'on':'off'];
+},
+aboutreload:()=>{S.about=null;draw();run(loadAbout)},
 logout:()=>signOut().catch(fail),
 rev:(a,e)=>{e.textContent=e.textContent.startsWith('•')?e.dataset.v:'•••• ••••'},
 pick:k=>{
   const c=cfg();
   if(k==='lang')return pick(t('语言'),[['zh-CN','简体中文'],['en','English']],getLocale(),async v=>{if(v===getLocale())return;try{await saveLocalePreference(v);location.reload()}catch(error){fail(error)}});
+  if(k==='access')return pickAccess();
   if(!c||locked()||policyEditBlocked())return;
   const keep=historySettings(c);
   pick(t('备份模式'),[['latest',t('仅保留当前备份'),t('每次备份更新同一份，不保留旧版本。')],['history',t('保留多个历史版本'),t('没变的文件用硬链接共用一份，不多占空间。')]],keep.backupPolicy,v=>{if(v===keep.backupPolicy)return;const policy={enabled:v==='history',count:DEFAULT_HISTORY_RETENTION};run(()=>policy.enabled?applyPolicy(policy):confirmCurrentOnly(policy))});
@@ -701,6 +738,26 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.user)po
 window.addEventListener('pagehide',event=>{screenPreview.clear();if(event.persisted){workflow.reset();archives.reset()}else{workflow.dispose();archives.destroy()}});
 window.addEventListener('pageshow',event=>{if(event.persisted&&S.user){draw();resumePage();poll();screen();archives.update()}});
 window.addEventListener('hashchange',()=>{if(S.user&&!S.setup)restoreNavigation()});
+const viewport=window.visualViewport;
+let viewportFrame=0,viewportWidth=window.innerWidth,viewportHeight=window.innerHeight;
+function syncViewport(){
+  if(viewport&&Math.abs(viewport.scale-1)>.01)return;
+  const height=Math.max(1,Math.round(viewport?.height||window.innerHeight)),top=Math.max(0,Math.round(viewport?.offsetTop||0));
+  const f=document.activeElement,editing=SC.contains(f)&&(f.isContentEditable||f.tagName==='TEXTAREA'||f.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|file|range|color|hidden)$/.test(f.type));
+  if(viewportWidth!==window.innerWidth){viewportWidth=window.innerWidth;viewportHeight=window.innerHeight}
+  if(!editing&&window.innerHeight-height<120)viewportHeight=Math.max(height,window.innerHeight);
+  SC.style.setProperty('--viewport-height',`${height}px`);SC.style.setProperty('--viewport-top',`${top}px`);
+  SC.classList.toggle('keyboard-open',editing&&Math.max(viewportHeight,window.innerHeight)-height>120);
+  if(!editing||f.closest('.shw:not(.on),.pg.in'))return;
+  const box=f.closest('.sheet-body,.workflow-body,.nh-scroll,.task-content,.fkl,.shp,.bd');if(!box)return;
+  const rect=f.getBoundingClientRect(),bounds=box.getBoundingClientRect(),bottom=Math.min(bounds.bottom,top+height)-12;
+  if(rect.bottom>bottom)box.scrollTop+=rect.bottom-bottom;
+  else if(rect.top<bounds.top+12)box.scrollTop-=bounds.top+12-rect.top;
+}
+function queueViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;syncViewport()})}
+syncViewport();window.addEventListener('resize',queueViewport,{passive:true});
+viewport?.addEventListener('resize',queueViewport,{passive:true});viewport?.addEventListener('scroll',queueViewport,{passive:true});
+document.addEventListener('focusin',queueViewport);document.addEventListener('focusout',queueViewport);
 new ResizeObserver(()=>{
   const wide=SC.clientWidth>=720;if(wide===dk())return;
   SC.classList.toggle('dk',wide);

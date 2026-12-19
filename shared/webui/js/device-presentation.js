@@ -1,13 +1,13 @@
-import {phonePhaseComplete} from './backup-handoff.js?v=1.0.0-20261213-native-1';
-import { t } from './i18n.js?v=1.0.0-20261213-native-1';
-import {deviceModelName,deviceModelSource,deviceSubtitle} from './device-models.js?v=1.0.0-20261213-native-1';
-import {escapeHTML as esc,icon,active,stateLabel} from './ui.js?v=1.0.0-20261213-native-1';
-import {primaryDeviceTask} from './backup-model.js?v=1.0.0-20261213-native-1';
-import {deviceFinish} from './device-finishes.js?v=1.0.0-20261213-native-1';
+import {phonePhaseComplete} from './backup-handoff.js?v=1.1.0-20261219-native-1';
+import { t } from './i18n.js?v=1.1.0-20261219-native-1';
+import {deviceModelName,deviceModelSource,deviceSubtitle} from './device-models.js?v=1.1.0-20261219-native-1';
+import {escapeHTML as esc,icon,active,stateLabel} from './ui.js?v=1.1.0-20261219-native-1';
+import {primaryDeviceTask} from './backup-model.js?v=1.1.0-20261219-native-1';
+import {deviceFinish} from './device-finishes.js?v=1.1.0-20261219-native-1';
 
 // 主图与缩略图共用矢量机身；壁纸由容器的共享屏幕遮罩层合成。
 // Never choose a device identity or an asset URL from its user-changeable name.
-const version='1.0.0-20261213-native-1';
+const version='1.1.0-20261219-native-1';
 const frameProfiles={
  'iPhone15,3':'iphone-14-pro-max',
  'iPhone19,3':'iphone-18-pro-max',

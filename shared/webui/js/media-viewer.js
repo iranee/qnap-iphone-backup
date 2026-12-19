@@ -1,4 +1,4 @@
-import {decodeNativeImage} from './native-image.js?v=1.0.0-20261213-native-1';
+import {decodeNativeImage} from './native-image.js?v=1.1.0-20261219-native-1';
 
 const viewers=new WeakMap();
 

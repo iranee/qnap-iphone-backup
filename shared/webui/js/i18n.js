@@ -1,9 +1,9 @@
-import core from './catalog-core.js?v=1.0.0-20261213-native-1';
-import native from './catalog-native.js?v=1.0.0-20261213-native-1';
-import content from './catalog-content.js?v=1.0.0-20261213-native-1';
-import tasks from './catalog-task.js?v=1.0.0-20261213-native-1';
-import backend from './backend-messages.js?v=1.0.0-20261213-native-1';
-import next from './catalog-next.js?v=1.0.0-20261213-native-1';
+import core from './catalog-core.js?v=1.1.0-20261219-native-1';
+import native from './catalog-native.js?v=1.1.0-20261219-native-1';
+import content from './catalog-content.js?v=1.1.0-20261219-native-1';
+import tasks from './catalog-task.js?v=1.1.0-20261219-native-1';
+import backend from './backend-messages.js?v=1.1.0-20261219-native-1';
+import next from './catalog-next.js?v=1.1.0-20261219-native-1';
 
 const columns = ['en'];
 const messages = Object.assign(Object.create(null), next, backend, tasks, content, core, native);

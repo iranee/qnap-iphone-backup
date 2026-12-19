@@ -1,17 +1,17 @@
-import {liveNativeMediaURL,readLiveNativeMedia} from './live-native-media.js?v=1.0.0-20261213-native-1';
-import {nativeLiveFolderURL} from './native-api.js?v=1.0.0-20261213-native-1';
-import {decodeNativeImage} from './native-image.js?v=1.0.0-20261213-native-1';
-import {capturePreview} from './preview-cache.js?v=1.0.0-20261213-native-1';
-import {DEVICE_CALLS_PATH,redactDeviceDiagnostics,formatDuration,retentionText} from './diagnostics-view.js?v=1.0.0-20261213-native-1';
-import {isIdentityError} from './identity-error.js?v=1.0.0-20261213-native-1';
-import {nativePairingPresentation,restoreTargets,restoreTransportAvailable} from './connections.js?v=1.0.0-20261213-native-1';
-import {startConfirmedRestore,restoreSpacePresentation,restoreSubmissionPresentation,restorePasswordIssue} from './restore-start.js?v=1.0.0-20261213-native-1';
-import {encryptionRequest,encryptionUnavailable} from './encryption-view.js?v=1.0.0-20261213-native-1';
-import {nativeOperationMessage,readNativeOperation} from './native-operations.js?v=1.0.0-20261213-native-1';
-import {renderTaskDetails} from './task-view.js?v=1.0.0-20261213-native-1';
-import {canCancelTask} from './backup-model.js?v=1.0.0-20261213-native-1';
-import {active,batteryIcon} from './ui.js?v=1.0.0-20261213-native-1';
-import {searchApps} from './app-search.js?v=1.0.0-20261213-native-1';
+import {liveNativeMediaURL,readLiveNativeMedia} from './live-native-media.js?v=1.1.0-20261219-native-1';
+import {nativeLiveFolderURL} from './native-api.js?v=1.1.0-20261219-native-1';
+import {decodeNativeImage} from './native-image.js?v=1.1.0-20261219-native-1';
+import {capturePreview} from './preview-cache.js?v=1.1.0-20261219-native-1';
+import {DEVICE_CALLS_PATH,redactDeviceDiagnostics,formatDuration,retentionText} from './diagnostics-view.js?v=1.1.0-20261219-native-1';
+import {isIdentityError} from './identity-error.js?v=1.1.0-20261219-native-1';
+import {nativePairingPresentation,restoreTargets,restoreTransportAvailable} from './connections.js?v=1.1.0-20261219-native-1';
+import {startConfirmedRestore,restoreSpacePresentation,restoreSubmissionPresentation,restorePasswordIssue} from './restore-start.js?v=1.1.0-20261219-native-1';
+import {encryptionRequest,encryptionUnavailable} from './encryption-view.js?v=1.1.0-20261219-native-1';
+import {nativeOperationMessage,readNativeOperation} from './native-operations.js?v=1.1.0-20261219-native-1';
+import {renderTaskDetails} from './task-view.js?v=1.1.0-20261219-native-1';
+import {canCancelTask} from './backup-model.js?v=1.1.0-20261219-native-1';
+import {active,batteryIcon} from './ui.js?v=1.1.0-20261219-native-1';
+import {searchApps} from './app-search.js?v=1.1.0-20261219-native-1';
 import {mediaViewer} from './media-viewer.js';
 
 const INFO=[
@@ -654,10 +654,10 @@ export function install(ctx){
     const owner=S.user?.id,id=device.id,generation=S.identityGeneration;
     const storageKey=value=>JSON.stringify([value?.nativePath,value?.rootId,value?.relativePath]);
     const selected=storageKey(settings.storage),label=settings.storage.displayLabel||storagePathLabel(settings.storage,S.user);
-    const s=sheet(`<header class="sheet-head"><h3>${T('备份目录测速')}</h3><p class="speed-directory">${ic('folder',16)}<span>${esc(label)}</span></p></header><div class="sheet-body"><div data-speed-result role="status" aria-live="polite"><p class="speed-empty">${T('正在读取上次测速…')}</p></div><p class="speed-state" data-speed-state role="status"></p><p class="er" role="alert" hidden></p><details class="speed-details"><summary>${T('测试说明')}</summary><p>${T('写入并读取 32 MB 测试文件，校验后清理。不会改动已有备份。')}</p><p>${T('写入包含落盘等待；读取可能命中系统缓存。')}</p><p>${T('手机在线时，还会从手机读一段照片或视频存进备份目录再删除，得到手机经 USB 或 Wi-Fi 到备份目录的速度。只读手机，不写入手机。')}</p></details></div><footer class="sheet-footer"><button class="bt g" data-speed-close>${T('关闭')}</button><button class="bt" data-speed-start>${T('开始测速')}</button></footer>`,'speed-sheet');
-    const panel=s.querySelector('.shp'),result=s.querySelector('[data-speed-result]'),error=s.querySelector('.er'),start=s.querySelector('[data-speed-start]'),status=s.querySelector('[data-speed-state]');
+    const s=sheet(`<header class="sheet-head"><h3>${T('备份目录测速')}</h3><p class="speed-directory">${ic('folder',16)}<span>${esc(label)}</span></p></header><div class="sheet-body"><div data-speed-result role="status" aria-live="polite"><p class="speed-empty">${T('正在读取上次测速…')}</p></div><p class="speed-state" data-speed-state role="status"></p><p class="er" role="alert" hidden></p><details class="speed-details"><summary>${T('测试说明')}</summary><p>${T('写入并读取 32 MB 测试文件，校验后清理。不会改动已有备份。')}</p><p>${T('写入包含落盘等待；读取可能命中系统缓存。')}</p><p>${T('手机在线时，还会从手机读一段照片或视频存进备份目录再删除，得到手机经 USB 或 Wi-Fi 到备份目录的速度。只读手机，不写入手机。')}</p></details></div><footer class="sheet-footer"><button class="bt g" data-speed-close>${T('关闭')}</button><button class="bt g" data-speed-cancel hidden>${T('取消测速')}</button><button class="bt" data-speed-start>${T('开始测速')}</button></footer>`,'speed-sheet');
+    const panel=s.querySelector('.shp'),result=s.querySelector('[data-speed-result]'),error=s.querySelector('.er'),start=s.querySelector('[data-speed-start]'),cancel=s.querySelector('[data-speed-cancel]'),status=s.querySelector('[data-speed-state]');
     panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',t('备份目录测速'));
-    let controller=null,closed=false,running=false,loading=true,historyKnown=false,last=null,sequence=0,remote=false,timer=0;
+    let controller=null,closed=false,running=false,loading=true,historyKnown=false,last=null,sequence=0,remote=false,timer=0,startedAt=0,tickTimer=0,cancelled=false;
     let reader=new AbortController();
     const valid=()=>!closed&&s.isConnected&&!s.classList.contains('off')&&S.user?.id===owner&&S.identityGeneration===generation&&cur()?.id===id;
     const sameDirectory=()=>storageKey(cfg()?.storage)===selected;
@@ -672,17 +672,21 @@ export function install(ctx){
       // 备份、检查等任务不挡测速；只有另一个测速还没结束时才等。
       const busy=remote||!!storageTest&&!running;
       start.disabled=loading||running||busy||!sameDirectory();
+      cancel.hidden=!running;
       const text=t(running?'正在测速…':busy?'等待任务结束':last?'重新测速':'开始测速');if(start.textContent!==text)start.textContent=text;
-      const state=!sameDirectory()?t('保存位置已变化，请关闭后重新打开测速。'):running?t('正在测速。手机在线时还要读取手机，最长约一分半钟。'):busy?t('上一次测速还没结束。'):S.tasks.some(active)?t('有任务正在运行，测速结果可能偏低。'):'';
+      const state=!sameDirectory()?t('保存位置已变化，请关闭后重新打开测速。'):running?`${t('正在测速。磁盘休眠时首次读写要等唤醒，最长约两分钟；手机在线时最多再加 20 秒。')} ${t('已用 {0} 秒',Math.max(0,Math.floor((Date.now()-startedAt)/1000)))}`:busy?t('上一次测速还没结束。'):S.tasks.some(active)?t('有任务正在运行，测速结果可能偏低。'):'';
       if(status.textContent!==state)status.textContent=state;
       status.hidden=!state;
+      // 已用秒数每秒刷新，不进读屏播报；状态切换本身仍播报。
+      status.setAttribute('aria-live',running?'off':'polite');
     };
-    const close=()=>{if(closed)return;closed=true;sequence++;clearTimeout(timer);reader.abort();controller?.abort();observer.disconnect();document.removeEventListener('keydown',key);shut(s)};
+    const tickElapsed=()=>{if(!running||!valid())return;controls();tickTimer=setTimeout(tickElapsed,1000)};
+    const close=()=>{if(closed)return;closed=true;sequence++;clearTimeout(timer);clearTimeout(tickTimer);reader.abort();controller?.abort();observer.disconnect();document.removeEventListener('keydown',key);shut(s)};
     // 页面不再等待后（关掉窗口、连接中断、刷新），服务端那次测速可能还在跑：等它结束再放开按钮，并显示它的结果。
     const follow=pending=>{
-      const request=++sequence,before=last?.completed_at,until=Date.now()+130000;
+      const request=++sequence,before=last?.completed_at,until=Date.now()+140000;
       clearTimeout(timer);reader.abort();reader=new AbortController();remote=true;error.hidden=true;controls();
-      const done=shown=>{remote=false;if(pending&&!shown){error.textContent=message(pending);error.hidden=false}controls()};
+      const done=shown=>{remote=false;if(shown)error.hidden=true;else if(pending){error.textContent=message(pending);error.hidden=false}controls()};
       const tick=async()=>{
         if(!valid()||request!==sequence)return;
         try{
@@ -702,22 +706,28 @@ export function install(ctx){
     const observer=new MutationObserver(()=>{if(!valid())close();else controls()});observer.observe(SC,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
     const key=event=>{if(event.key==='Escape'&&valid()){event.preventDefault();close()}};document.addEventListener('keydown',key);
     s.querySelector('.bk').onclick=close;s.querySelector('[data-speed-close]').onclick=close;
+    cancel.onclick=()=>{if(!valid()||!running)return;cancelled=true;controller?.abort()};
     start.onclick=async()=>{
       if(!valid()||storageTest)return;
       controls();if(start.disabled)return;
-      sequence++;reader.abort();controller=new AbortController();storageTest=controller;running=true;error.hidden=true;controls();
+      sequence++;reader.abort();controller=new AbortController();storageTest=controller;running=true;cancelled=false;startedAt=Date.now();error.hidden=true;controls();
+      clearTimeout(tickTimer);tickTimer=setTimeout(tickElapsed,1000);
       try{
-        const value=await mutate(`devices/${enc(id)}/storage-benchmark`,{},'POST',{signal:controller.signal,timeoutMs:125000});
+        const value=await mutate(`devices/${enc(id)}/storage-benchmark`,{},'POST',{signal:controller.signal,timeoutMs:135000});
         if(!valid()||!sameDirectory())return;
         last=value;paint();
         if(!value.result_saved){error.textContent=t('测速已完成，但未能确认记录已保存。关闭后可能仍显示上次结果。');error.hidden=false}
       }catch(e){
         if(!valid())return;if(isIdentityError(e)){close();return fail(e)}
         if(e?.code==='storage_benchmark_busy'){follow();return}
-        if(['network_error','aborted'].includes(e?.code)){follow(e);return}
+        if(['network_error','aborted'].includes(e?.code)){
+          if(cancelled&&e.code==='aborted'){follow();error.textContent=t('已取消这次测速。');error.hidden=false}
+          else follow(e);
+          return;
+        }
         paint();error.textContent=message(e);error.hidden=false;
         if(e.details?.cleanup?.status==='failed')error.textContent+=' '+t('测试文件未能清理：{0}',e.details.cleanup.file||'');
-      }finally{if(storageTest===controller)storageTest=null;running=false;if(valid())controls()}
+      }finally{if(storageTest===controller)storageTest=null;running=false;clearTimeout(tickTimer);if(valid())controls()}
     };
     controls();
     const request=++sequence;
@@ -1194,7 +1204,7 @@ export function install(ctx){
       let url='';
       try{
         // Keep imports inside the phone region; other more.js blocks are independent.
-        const media=await (appIconModule ||= import('./live-native-media.js?v=1.0.0-20261213-native-1'));
+        const media=await (appIconModule ||= import('./live-native-media.js?v=1.1.0-20261219-native-1'));
         if(signal.aborted||!iconWanted(s,id)||iconsBusy(s))return;
         const blob=await media.readLiveNativeAppIcon(media.liveNativeAppIconURL(s.dev,id),{signal});
         if(signal.aborted||!iconWanted(s,id)||iconsBusy(s))return;

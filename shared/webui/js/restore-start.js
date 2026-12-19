@@ -1,5 +1,5 @@
-import { t } from './i18n.js?v=1.0.0-20261213-native-1';
-import { bytes } from './ui.js?v=1.0.0-20261213-native-1';
+import { t } from './i18n.js?v=1.1.0-20261219-native-1';
+import { bytes } from './ui.js?v=1.1.0-20261219-native-1';
 
 const restoreRequestTimeoutMs=80_000; // Allow the server's 75-second preview/start checks on USB and Wi-Fi.
 

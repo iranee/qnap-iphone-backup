@@ -41,7 +41,7 @@ info "版本号: ${ver}"
 full="${IPHONEBACKUP_FULL_PACKAGE:-1}"
 archive="${IPHONEBACKUP_SOURCE_ARCHIVE:-0}"
 [ "$full" = 1 ] && info "安装包带许可证资料" || warn "测试包：不带许可证资料，只用于自己设备上测试"
-[ ! -e "build/iPhoneBackup_${ver}_x86_64.qpkg" ] && [ ! -e "build/iPhoneBackup_${ver}_source.tar.gz" ] || error "版本 ${ver} 已有产物，请递增 qpkg.cfg 的版本号并重编主程序；不会覆盖旧安装包"
+[ ! -e "build/iPhoneBackup_${ver}_x86_64.qpkg" ] && [ ! -e "build/iPhoneBackup_${ver}_x86_64_hot.tar.gz" ] && [ ! -e "build/iPhoneBackup_${ver}_source.tar.gz" ] || error "版本 ${ver} 已有产物，请递增 qpkg.cfg 的版本号并重编主程序；不会覆盖旧安装包"
 
 # 挂载进来的 Windows 盘存不住属主和权限，直接在上面打包，装到 NAS 后程序没有执行权限
 work=$(mktemp -d "${TMPDIR:-/tmp}/iPhoneBackup-build.XXXXXX")
@@ -76,12 +76,18 @@ fi
 mkdir -p build
 cp "$work"/build/*.qpkg build/
 
+info "打包同版本热更新包..."
+mkdir -p "$work/hot/bin"
+cp -R "$work/shared/webui" "$work/hot/webui"
+cp "$work/x86_64/bin/iphonebackup" "$work/hot/bin/iphonebackup"
+tar -C "$work/hot" -czf "build/iPhoneBackup_${ver}_x86_64_hot.tar.gz" webui bin/iphonebackup
+
 # 源码以仓库为准；需要随安装包另附一份源码时才打这个包
 if [ "$archive" = 1 ]; then
     info "打包源码..."
     tar --exclude='__pycache__' --exclude='*.pyc' --exclude='source/iphonebackup/verification' --exclude='.live-media-tests' --exclude='*.test' --exclude='*.log' --exclude='*.bak' -czf "build/iPhoneBackup_${ver}_source.tar.gz" source tools shared icons qpkg.cfg package_routines build.sh
 fi
-( cd build && sha256sum -- *.qpkg $(ls *_source.tar.gz 2>/dev/null) > SHA256SUMS )
+( cd build && sha256sum -- *.qpkg *_hot.tar.gz $(ls *_source.tar.gz 2>/dev/null) > SHA256SUMS )
 
 info "构建完成! 产物目录: ${dir}/build/"
 ls -lh build/
