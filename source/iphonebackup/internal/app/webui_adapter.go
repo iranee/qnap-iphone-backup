@@ -48,6 +48,8 @@ func (app *application) handleWebUISession(w http.ResponseWriter, r *http.Reques
 		"storage_enabled":         app.runtimeConfig.StorageConfigFile != "",
 		"experimental_operations": app.enableExperimentalOperations,
 		"locale":                  i18n.ResolveRequest(r),
+		"network_access":          app.networkAccessScope(),
+		"client_local":            isLocalRequest(r),
 	})
 }
 

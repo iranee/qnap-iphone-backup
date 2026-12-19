@@ -23,7 +23,7 @@ func TestEncryptedCurrentCheckCreatesNoTask(t *testing.T) {
 	previous := backupCheckResult{Kind: "quick", State: "passed", Freshness: "unknown"}
 	app.backupCheckResults = map[string]backupCheckResult{"OFFLINE": previous}
 	for attempt := 0; attempt < 3; attempt++ {
-		id, err := app.startBackupCheck("OFFLINE")
+		id, err := app.startBackupCheck("OFFLINE", "manifest")
 		if id != "" || !errors.Is(err, errBackupIndexEncrypted) {
 			t.Fatalf("unsupported encrypted file check was admitted: id=%q err=%v", id, err)
 		}
@@ -58,7 +58,7 @@ func TestCurrentCheckKeepsRealMetadataFailure(t *testing.T) {
 	}
 	manager := app.backupIndexManager()
 	manager.slot <- struct{}{}
-	id, err := app.startBackupCheck("OFFLINE")
+	id, err := app.startBackupCheck("OFFLINE", "manifest")
 	if err != nil {
 		<-manager.slot
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestBackupCheckManualBlocksWritesAndCanCancel(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	id, err := app.startBackupCheck("OFFLINE")
+	id, err := app.startBackupCheck("OFFLINE", "manifest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +278,7 @@ func TestBackupCheckShutdownCancelsManualScan(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	if _, err := app.startBackupCheck("OFFLINE"); err != nil {
+	if _, err := app.startBackupCheck("OFFLINE", "manifest"); err != nil {
 		t.Fatal(err)
 	}
 	<-started
@@ -326,7 +326,7 @@ func TestBackupCheckSourceSwitchDuringManualScan(t *testing.T) {
 		<-release
 		return nil
 	}
-	id, err := app.startBackupCheck("OFFLINE")
+	id, err := app.startBackupCheck("OFFLINE", "manifest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -560,7 +560,7 @@ func TestBackupCheckQueuedCancellationLogsOnceAndCloses(t *testing.T) {
 	manager := app.backupIndexManager()
 	manager.slot <- struct{}{}
 	defer func() { <-manager.slot }()
-	id, err := app.startBackupCheck("OFFLINE")
+	id, err := app.startBackupCheck("OFFLINE", "manifest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -676,7 +676,7 @@ func TestBackupCheckUnregisteredOfflineLocalArchive(t *testing.T) {
 			// Hold the scan slot so the accepted task and local lease are observable.
 			manager := app.backupIndexManager()
 			manager.slot <- struct{}{}
-			id, err := app.startBackupCheck("OFFLINE")
+			id, err := app.startBackupCheck("OFFLINE", "manifest")
 			if err != nil {
 				<-manager.slot
 				t.Fatalf("local check was rejected before reading its metadata: %v", err)

@@ -83,7 +83,7 @@ func TestBackupControlLocalCheckHasNoTransport(t *testing.T) {
 			}
 			manager := app.backupIndexManager()
 			manager.slot <- struct{}{}
-			id, err := app.startBackupCheck("OFFLINE")
+			id, err := app.startBackupCheck("OFFLINE", "manifest")
 			if err != nil {
 				<-manager.slot
 				t.Fatal(err)

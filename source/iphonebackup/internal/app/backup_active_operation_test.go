@@ -126,7 +126,7 @@ func TestCurrentBackupCheckActiveOperation(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	if _, err := a.startBackupCheck("OFFLINE"); err != nil {
+	if _, err := a.startBackupCheck("OFFLINE", "manifest"); err != nil {
 		t.Fatal(err)
 	}
 	<-started

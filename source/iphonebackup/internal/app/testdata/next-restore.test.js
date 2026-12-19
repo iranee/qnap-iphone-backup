@@ -298,7 +298,7 @@ test('speed result shows the phone link or why it was not measured',async()=>{
 test('folder speed test uses saved device only and presents measured results',async()=>{
   const app=speedFixture();await tick();await app.get('[data-speed-start]').onclick();
   assert.equal(app.posts.length,1);assert.equal(app.posts[0].route,`devices/${B}/storage-benchmark`);assert.deepEqual(app.posts[0].body,{});
-  assert.equal(app.posts[0].options.timeoutMs,125000);
+  assert.equal(app.posts[0].options.timeoutMs,135000);
   const text=app.get('[data-speed-result]').textContent;assert.match(text,/10 MB\/s/);assert.match(text,/20 MB\/s/);assert.match(text,/已通过|已清理/);
   app.get('[data-speed-close]').onclick();await tick();
 });
@@ -553,6 +553,23 @@ for(const phase of ['GET','POST'])test('speed '+phase+' isolates nativePath chan
 test('in-flight speed test disables start and rejects forged duplicate clicks',async()=>{
   const pending=deferred(),app=speedFixture({send:()=>pending.promise});await tick();const start=app.get('[data-speed-start]'),work=start.onclick();assert.equal(start.disabled,true);assert.equal(app.get('[data-speed-close]').disabled,false);await start.onclick();assert.equal(app.posts.length,1);
   pending.resolve(speedResult());await work;assert.equal(start.disabled,false);app.get('[data-speed-close]').onclick();
+});
+test('speed cancel button aborts the request and reports the cancellation without touching the saved record',async context=>{
+  context.mock.timers.enable({apis:['setTimeout']});
+  const pending=deferred(),old=speedResult({completed_at:'2026-11-01T01:02:03Z'});let state=speedHistory(old);
+  const app=speedFixture({get:async()=>state,send:()=>pending.promise});await tick();
+  const start=app.get('[data-speed-start]'),cancel=app.get('[data-speed-cancel]'),before=app.get('[data-speed-result]').textContent;
+  assert.equal(cancel.hidden,true);
+  const work=start.onclick();await tick();
+  assert.equal(cancel.hidden,false);assert.equal(start.disabled,true);assert.match(app.get('[data-speed-state]').textContent,/已用 \d+ 秒/);
+  state={...speedHistory(old),running:true};
+  cancel.onclick();assert.equal(app.posts[0].options.signal.aborted,true);
+  pending.reject(Object.assign(new Error('aborted'),{name:'AbortError',code:'aborted'}));await work;await tick();
+  assert.equal(app.get('.er').hidden,false);assert.match(app.get('.er').textContent,/已取消这次测速/);
+  assert.equal(app.get('[data-speed-result]').textContent,before);
+  state=speedHistory(old);context.mock.timers.tick(2000);await tick();
+  assert.equal(cancel.hidden,true);assert.equal(start.disabled,false);assert.equal(app.posts.length,1);
+  app.get('[data-speed-close]').onclick();
 });
 test('speed unconfirmed save shows measured result with warning, not a saved success toast',async()=>{
   const app=speedFixture({send:async()=>speedResult({result_saved:false,save_error:'disk full'})});await tick();await app.get('[data-speed-start]').onclick();assert.match(app.get('[data-speed-result]').textContent,/10 MB\/s/);assert.equal(app.get('.er').hidden,false);assert.match(app.get('.er').textContent,/未能确认记录已保存/);assert.equal(app.effects.some(([type])=>type==='toast'),false);app.get('[data-speed-close]').onclick();

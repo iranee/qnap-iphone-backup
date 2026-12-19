@@ -2279,7 +2279,10 @@ test('history check uses actual manifest sessions and exact cancellation job IDs
     ['POST',`/api/backup-point/${P}/check`,`?udid=${A}`,{action:'cancel',id}]]);
   const before=f.calls.length;
   for (const body of [{action:'full',revision:7},{action:'cancel',id:'wrong'},{action:'start',revision:0.5}]) await assert.rejects(f.api.mutate(path,body),errorStatus(400));
-  await assert.rejects(f.api.mutate(path,{revision:7,action:'start',kind:'full'}),errorStatus(501)); assert.equal(f.calls.length,before);
+  await assert.rejects(f.api.mutate(path,{revision:7,action:'start',kind:'full'}),errorStatus(501));
+  await assert.rejects(f.api.mutate(path,{revision:7,action:'start',depth:'full'}),errorStatus(400)); assert.equal(f.calls.length,before);
+  await f.api.mutate(path,{revision:7,action:'start',depth:'content'});
+  assert.deepEqual(f.calls.at(-1).body,{revision:7,action:'start',depth:'content'});
 });
 
 const exportHandle = (extra = {}) => ({id:'e'.repeat(32),point_id:P,udid:A,state:'ready',expires_at:new Date(Date.now()+300000).toISOString(),

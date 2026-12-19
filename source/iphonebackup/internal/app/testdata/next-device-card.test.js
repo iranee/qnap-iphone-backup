@@ -206,14 +206,14 @@ function navigationFixture(text,names){
   const document={activeElement:null,addEventListener:(type,fn)=>{assert.equal(type,'click');listeners.push(fn)}};
   const el=(_tag,cls)=>{
     const input={tagName:'INPUT',value:'saved'},bd={scrollTop:0,scrollTo({top}){this.scrollTop=top}},nb={classList:classes()};
-    const node={innerHTML:'',input,classList:classes(),querySelector:selector=>selector==='.bd'?bd:selector==='.nb'?nb:null,contains:target=>target===input,
+    const node={innerHTML:'',input,get isConnected(){return SC.children.includes(this)},classList:classes(),querySelector:selector=>selector==='.bd'?bd:selector==='.nb'?nb:null,contains:target=>target===input,
       remove(){SC.children=SC.children.filter(child=>child!==this)},replaceWith(other){SC.children[SC.children.indexOf(this)]=other}};
     node.classList.add(...cls.split(' '));return node;
   };
   const P=Object.fromEntries(names.map(name=>[name,()=>[name,'<input value="saved">',{back:'上一级',wire:()=>effects.push('wire:'+name)}]]));
   const unexpected=()=>assert.fail('navigation must not refresh data or reload the document');
   const context=vm.createContext({S,P,SC,RESUME:{},document,el,$:()=>null,t:fill,T:fill,esc:value=>String(value),ic:()=>'',cur:()=>S.devices[0],busyDev:()=>false,deviceKind:()=>'iPhone',startupNotice:()=>'',note:()=>'',
-    tabs:()=>{},requestAnimationFrame:fn=>fn(),setTimeout:fn=>timers.push(fn),run:fn=>fn(),loadStore:()=>effects.push('loadStore'),updates:{refresh:()=>effects.push('updateRefresh'),dot:()=>''},OPEN:{logs:()=>effects.push('loadLogs')},api:unexpected,reload:unexpected,location:{reload:unexpected,assign:unexpected}});
+    tabs:()=>{},requestAnimationFrame:fn=>fn(),setTimeout:fn=>timers.push(fn),afterTransition:(_e,_property,done)=>timers.push(done),run:fn=>fn(),loadStore:()=>effects.push('loadStore'),updates:{refresh:()=>effects.push('updateRefresh'),dot:()=>''},OPEN:{logs:()=>effects.push('loadLogs')},api:unexpected,reload:unexpected,location:{reload:unexpected,assign:unexpected}});
   vm.runInContext(section('const TABS=','const hist=',text)+section('function mk(','let sideSig=',text)+section('function go(','let toastTimer;',text)+section('function selectTab(','const A={',text)+
     '\nglobalThis.navigation={mk,nav,go,back,draw,selectTab,TABS,MANAGEMENT};',context);
   // Keep the actual tab/back action mapping and delegated click handler under test.

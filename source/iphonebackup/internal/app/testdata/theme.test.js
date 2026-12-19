@@ -6,12 +6,13 @@ import vm from 'node:vm';
 const read = name => fs.readFileSync(new URL('../webui/' + name, import.meta.url), 'utf8');
 const source = read('js/theme-bootstrap.js');
 
-function page({ stored = null, systemDark = false, blockedStorage = false } = {}) {
+function page({ stored = null, systemDark = false, blockedStorage = false, glass = null, shell = false, glassShell = false } = {}) {
   const listeners = {};
   const values = new Map(stored === null ? [] : [['iphonebackup_theme', stored]]);
+  if (glass !== null) values.set('iphonebackup_glass', glass);
   const meta = { attributes: { 'data-light': '#f2f2f7', 'data-dark': '#000000', content: '#f2f2f7' },
     getAttribute(name) { return this.attributes[name] ?? null; }, setAttribute(name, value) { this.attributes[name] = value; } };
-  const root = { dataset: {}, style: {} };
+  const root = { dataset: glassShell ? { glassShell: '' } : {}, style: {} };
   const media = { matches: systemDark, addEventListener(type, fn) { listeners.media = fn; } };
   const blocked = () => { throw new Error('blocked'); };
   const window = {
@@ -20,7 +21,7 @@ function page({ stored = null, systemDark = false, blockedStorage = false } = {}
       : { getItem: key => values.has(key) ? values.get(key) : null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) },
     addEventListener(type, fn) { listeners[type] = fn; }
   };
-  const document = { documentElement: root, querySelectorAll: () => [meta], addEventListener(type, fn) { listeners[type] = fn; } };
+  const document = { documentElement: root, querySelectorAll: () => [meta], getElementById: id => shell && id === 'sc' ? {} : null, addEventListener(type, fn) { listeners[type] = fn; } };
   vm.runInContext(source, vm.createContext({ window, document }));
   return { root, meta, media, listeners, values, theme: window.IPhoneBackupTheme };
 }
@@ -59,6 +60,49 @@ test('another tab changing the mode is applied here', () => {
   app.values.set('iphonebackup_theme', 'dark');
   app.listeners.storage({ key: 'iphonebackup_theme' });
   assert.equal(app.root.dataset.theme, 'dark');
+});
+
+test('liquid glass is on by default, can be switched off and survives reload', () => {
+  const app = page();
+  assert.deepEqual([app.theme.glass(), app.root.dataset.glass, app.meta.attributes.content], [true, 'on', '#f2f2f7']);
+  app.theme.setGlass(false);
+  assert.deepEqual([app.theme.glass(), app.root.dataset.glass, app.values.get('iphonebackup_glass')], [false, 'off', 'off']);
+  assert.equal(page({ glass: 'off' }).root.dataset.glass, 'off');
+  app.theme.setGlass(true);
+  assert.deepEqual([app.theme.glass(), app.root.dataset.glass, app.values.get('iphonebackup_glass')], [true, 'on', 'on']);
+  app.values.set('iphonebackup_glass', 'off');
+  app.listeners.storage({ key: 'iphonebackup_glass' });
+  assert.equal(app.root.dataset.glass, 'off');
+});
+
+test('the main page tints the browser bar to the glass background only while glass is on', () => {
+  const app = page({ shell: true, systemDark: true });
+  assert.equal(app.meta.attributes.content, '#0f131a');
+  app.theme.set('light');
+  assert.equal(app.meta.attributes.content, '#eef2f6');
+  app.theme.setGlass(false);
+  assert.equal(app.meta.attributes.content, '#f2f2f7');
+});
+
+test('the add-device page follows liquid glass: bar colour, mesh background and glass cards, plain when off', () => {
+  const app = page({ glassShell: true, systemDark: true });
+  assert.equal(app.meta.attributes.content, '#0f131a');
+  app.theme.set('light');
+  assert.equal(app.meta.attributes.content, '#eef2f6');
+  app.theme.setGlass(false);
+  assert.equal(app.meta.attributes.content, '#f2f2f7');
+  assert.match(read('onboarding.html'), /<html [^>]*\bdata-glass-shell>/);
+  const css = read('css/native-onboarding.css'), main = read('css/app.css');
+  const token = (text, name) => text.match(new RegExp(':root\\[data-glass=on\\]\\{[^}]*--' + name + ':([^;}]+)'))?.[1];
+  for (const name of ['bg', 'mesh', 'mesh2', 'a-card', 'sheen', 'rim-a', 'shadow', 'float']) assert.equal(token(css, name), token(main, name), name);
+  for (const rule of [':root[data-glass=on] body{background:none}', ':root[data-glass=on] body::before{background:var(--mesh);', ':root[data-glass=on] :is(.panels,.check-record){position:relative;isolation:isolate;', ':root[data-glass=on][data-theme=dark]{--bg:#0f131a;', '@media(prefers-reduced-motion:reduce){:root[data-glass=on] body::before,', '@media(prefers-reduced-transparency:reduce){:root[data-glass=on]{']) assert.ok(css.includes(rule), rule);
+  assert.equal(css.split('\n').filter(line => !line.includes('data-glass=on') && /--mesh|--card/.test(line)).length, 0, 'glass must not leak into the plain palette');
+});
+
+test('blocked storage still lets liquid glass be switched off for this page', () => {
+  const app = page({ blockedStorage: true });
+  app.theme.setGlass(false);
+  assert.deepEqual([app.theme.glass(), app.root.dataset.glass], [false, 'off']);
 });
 
 test('every page loads the theme before its stylesheets and declares both bar colours', () => {

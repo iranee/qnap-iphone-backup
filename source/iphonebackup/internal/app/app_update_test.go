@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"iphonebackup/internal/i18n"
 	"iphonebackup/internal/update"
 )
 
@@ -319,6 +320,138 @@ func useAppUpdateExecutable(t *testing.T, path string) {
 	previousPath, previousErr := processExecutablePath, processExecutableErr
 	processExecutablePath, processExecutableErr = path, nil
 	t.Cleanup(func() { processExecutablePath, processExecutableErr = previousPath, previousErr })
+}
+
+func newAppUpdateHTTPSource(t *testing.T, fixture *appUpdateFixture) *httptest.Server {
+	t.Helper()
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		switch r.URL.Path {
+		case appUpdateTestManifestPath:
+			fixture.manifestRequests.Add(1)
+			w.WriteHeader(fixture.manifestStatus)
+			_, _ = w.Write(bytes.ReplaceAll(fixture.manifestBody, []byte(fixture.server.URL), []byte(server.URL)))
+		case appUpdateTestPackagePath:
+			fixture.packageRequests.Add(1)
+			w.WriteHeader(fixture.packageStatus)
+			_, _ = w.Write(fixture.packageBody)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func (f *appUpdateFixture) writeUpdateSource(origin string) string {
+	f.t.Helper()
+	data, err := json.Marshal(map[string]any{
+		"manifest_url":   origin + appUpdateTestManifestPath,
+		"release_prefix": origin + "/iranee/qnap-iphone-backup/releases/",
+		"local_test":     true,
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.writeFile(update.SourceConfigName, string(data), 0o644)
+	return string(data)
+}
+
+func TestAppUpdateSourceReloadedForEachCheck(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	first := newAppUpdateHTTPSource(t, fixture)
+	other := newAppUpdateFixture(t)
+	second := newAppUpdateHTTPSource(t, other)
+	other.mu.Lock()
+	other.manifestBody = bytes.ReplaceAll(other.manifestBody, []byte("1.228"), []byte("1.229"))
+	other.mu.Unlock()
+	fixture.writeUpdateSource(first.URL)
+	fixture.server.Close()
+	if status := fixture.check(); status.Error != "" || status.Latest != "1.228" || !status.Hot {
+		t.Fatalf("first local source status = %+v", status)
+	}
+	fixture.writeUpdateSource(second.URL)
+	if status := fixture.check(); status.Error != "" || status.Latest != "1.229" || status.ReleaseURL != second.URL+"/iranee/qnap-iphone-backup/releases/tag/v1.229" {
+		t.Fatalf("second local source status = %+v", status)
+	}
+	if fixture.manifestRequests.Load() != 1 || other.manifestRequests.Load() != 1 {
+		t.Fatalf("source requests = %d, %d", fixture.manifestRequests.Load(), other.manifestRequests.Load())
+	}
+	fixture.assertInstalledUnchanged()
+}
+
+func TestAppUpdateInvalidSourceDoesNotUseCachedManifest(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	fixture.check()
+	fixture.writeFile(update.SourceConfigName, `{"local_test":true}`, 0o644)
+	if status := fixture.check(); status.Error != appUpdateErrorInvalid || status.State != appUpdateStateFailed || status.Latest != "" || status.Hot {
+		t.Fatalf("invalid source status = %+v", status)
+	}
+	if status := fixture.apply(); status.Error != appUpdateErrorInvalid {
+		t.Fatalf("apply after invalid source = %+v", status)
+	}
+	if fixture.manifestRequests.Load() != 1 || fixture.packageRequests.Load() != 0 {
+		t.Fatal("invalid source contacted the old source or downloaded a package")
+	}
+	fixture.assertInstalledUnchanged()
+	if err := os.Remove(filepath.Join(fixture.root, update.SourceConfigName)); err != nil {
+		t.Fatal(err)
+	}
+	if status := fixture.check(); status.Error != "" || status.Latest != "1.228" {
+		t.Fatalf("status after removing invalid source = %+v", status)
+	}
+}
+
+func TestAppUpdateLocalApplyUsesCheckedSourceAndPreservesConfig(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	first := newAppUpdateHTTPSource(t, fixture)
+	other := newAppUpdateFixture(t)
+	second := newAppUpdateHTTPSource(t, other)
+	fixture.writeUpdateSource(first.URL)
+	fixture.server.Close()
+	if status := fixture.check(); status.Error != "" || !status.Hot {
+		t.Fatalf("local check = %+v", status)
+	}
+	config := fixture.writeUpdateSource(second.URL)
+	if status := fixture.apply(); status.Error != "" || status.State != appUpdateStateDownloading {
+		t.Fatalf("local apply = %+v", status)
+	}
+	if status := fixture.waitSettled(); status.State != appUpdateStateRestarting || status.Current != "1.228" || status.Error != "" {
+		t.Fatalf("local apply completed = %+v", status)
+	}
+	fixture.waitRestartRequested()
+	if fixture.manifestRequests.Load() != 2 || fixture.packageRequests.Load() != 1 || other.manifestRequests.Load() != 0 || other.packageRequests.Load() != 0 {
+		t.Fatalf("checked source requests = %d/%d; changed source requests = %d/%d", fixture.manifestRequests.Load(), fixture.packageRequests.Load(), other.manifestRequests.Load(), other.packageRequests.Load())
+	}
+	if got := fixture.readFile(update.SourceConfigName); got != config {
+		t.Fatalf("source configuration changed during update: %q", got)
+	}
+	if got := fixture.readFile(filepath.Join("bin", "iphonebackup")); got != "old program" {
+		t.Fatal("webui-only update replaced the program")
+	}
+}
+
+func TestAppUpdateFailedCheckCannotApplyPreviousSource(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	fixture.check()
+	other := newAppUpdateFixture(t)
+	second := newAppUpdateHTTPSource(t, other)
+	other.mu.Lock()
+	other.manifestStatus = http.StatusBadGateway
+	other.mu.Unlock()
+	fixture.writeUpdateSource(second.URL)
+	if status := fixture.check(); status.Error != appUpdateErrorNetwork {
+		t.Fatalf("failed source check = %+v", status)
+	}
+	if status := fixture.apply(); status.Error != appUpdateErrorNetwork {
+		t.Fatalf("apply after failed source check = %+v", status)
+	}
+	if fixture.manifestRequests.Load() != 1 || fixture.packageRequests.Load() != 0 || other.packageRequests.Load() != 0 {
+		t.Fatal("failed check allowed an update from the previous source")
+	}
+	fixture.assertInstalledUnchanged()
 }
 
 func TestAppUpdateInitialStatusStartsBackgroundCheck(t *testing.T) {
@@ -824,6 +957,23 @@ func TestAppUpdateApplyFailuresLeaveInstallationUntouched(t *testing.T) {
 			}
 			f.mu.Unlock()
 		}, appUpdateErrorBusy},
+		{"request still being handled when the download finishes", func(t *testing.T, f *appUpdateFixture) {
+			entered, release := make(chan struct{}), make(chan struct{})
+			t.Cleanup(func() { close(release) })
+			gated := f.app.appUpdateGateMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				close(entered)
+				<-release
+			}))
+			var once sync.Once
+			f.mu.Lock()
+			f.beforePackage = func() {
+				once.Do(func() {
+					go gated.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/delete-backup/device", nil))
+				})
+				<-entered
+			}
+			f.mu.Unlock()
+		}, appUpdateErrorBusy},
 		{"staging directory points outside the application", func(t *testing.T, f *appUpdateFixture) {
 			if err := os.Symlink(t.TempDir(), filepath.Join(f.root, "var", "update")); err != nil {
 				t.Fatal(err)
@@ -846,6 +996,12 @@ func TestAppUpdateApplyFailuresLeaveInstallationUntouched(t *testing.T) {
 				t.Fatalf("a failed apply dropped the cached result: %+v", status)
 			}
 			fixture.assertInstalledUnchanged()
+			fixture.app.mu.Lock()
+			sealed := fixture.app.appUpdateSealed
+			fixture.app.mu.Unlock()
+			if sealed {
+				t.Fatal("a failed apply keeps rejecting new work")
+			}
 			if _, err := os.Lstat(filepath.Join(fixture.root, "webui.old")); !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("webui.old exists after a failed apply: %v", err)
 			}
@@ -879,6 +1035,172 @@ func TestAppUpdateApplyFailuresLeaveInstallationUntouched(t *testing.T) {
 			t.Fatalf("status = %+v", status)
 		}
 	})
+}
+
+// 切换文件到进程重启之间：新的设备任务和变更请求都被拒绝，读取和更新接口照常。
+func TestAppUpdateRejectsNewWorkOnceInstalled(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	fixture.check()
+	app := fixture.app
+	app.mu.Lock()
+	sealed, admission := app.appUpdateSealed, app.connectionAdmissionUnsafe(nil)
+	app.mu.Unlock()
+	if sealed || admission != nil {
+		t.Fatalf("before the update: sealed = %t admission = %v", sealed, admission)
+	}
+	if status := fixture.apply(); status.Error != "" || status.State != appUpdateStateDownloading {
+		t.Fatalf("apply status = %+v", status)
+	}
+	fixture.waitRestartRequested()
+
+	app.mu.Lock()
+	sealed, admission = app.appUpdateSealed, app.connectionAdmissionUnsafe(nil)
+	mutations := app.appUpdateMutations
+	app.mu.Unlock()
+	if !sealed || !errors.Is(admission, errAppUpdating) || mutations != 0 {
+		t.Fatalf("after the install: sealed = %t admission = %v mutations = %d", sealed, admission, mutations)
+	}
+	for _, path := range []string{"/api/backup/device", "/api/pair/device", "/api/delete-backup/device", "/api/refresh"} {
+		rr := fixture.request(http.MethodPost, path, true)
+		if rr.Code != http.StatusServiceUnavailable || !strings.Contains(rr.Body.String(), `"`+i18n.AppUpdating+`"`) {
+			t.Errorf("POST %s status = %d body = %s", path, rr.Code, rr.Body.String())
+		}
+	}
+	if status := fixture.status(http.MethodGet, "/api/app-update"); status.State != appUpdateStateRestarting || status.Current != "1.228" {
+		t.Fatalf("status = %+v", status)
+	}
+	if status := fixture.apply(); status.Error != appUpdateErrorBusy || status.State != appUpdateStateRestarting {
+		t.Fatalf("apply while restarting status = %+v", status)
+	}
+	if rr := fixture.request(http.MethodGet, "/api/version", false); rr.Code != http.StatusOK {
+		t.Fatalf("GET /api/version status = %d body = %s", rr.Code, rr.Body.String())
+	}
+	rr := httptest.NewRecorder()
+	writeOperationError(rr, http.StatusConflict, errAppUpdating, i18n.Busy)
+	if !strings.Contains(rr.Body.String(), `"`+i18n.AppUpdating+`"`) || strings.Contains(rr.Body.String(), `"detail"`) {
+		t.Fatalf("operation error body = %s", rr.Body.String())
+	}
+}
+
+func TestAppUpdateFailureAcceptsWorkAgain(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	app := fixture.app
+	app.mu.Lock()
+	app.appUpdateSealed = true
+	app.mu.Unlock()
+	app.failAppUpdate(appUpdateErrorFailed, "install", errors.New("switch failed"))
+	app.mu.Lock()
+	sealed, admission := app.appUpdateSealed, app.connectionAdmissionUnsafe(nil)
+	app.mu.Unlock()
+	if sealed || admission != nil {
+		t.Fatalf("sealed = %t admission = %v", sealed, admission)
+	}
+	if rr := fixture.request(http.MethodPost, "/api/refresh", true); rr.Code == http.StatusServiceUnavailable {
+		t.Fatalf("POST /api/refresh after a failed update status = %d body = %s", rr.Code, rr.Body.String())
+	}
+}
+
+// 正在处理的变更请求算占用：更新等它结束，等不到就不开始；它本身不算设备任务。
+func TestAppUpdateWaitsForRequestsBeingHandled(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	fixture.check()
+	app := fixture.app
+	entered, release := make(chan struct{}), make(chan struct{})
+	gated := app.appUpdateGateMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(entered)
+		<-release
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	finished := make(chan int, 1)
+	go func() {
+		rr := httptest.NewRecorder()
+		gated.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/delete-backup/device", nil))
+		finished <- rr.Code
+	}()
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not reach its handler")
+	}
+	app.mu.Lock()
+	task, occupied := app.appUpdateBusyUnsafe()
+	app.mu.Unlock()
+	if task || !occupied {
+		t.Fatalf("task = %t occupied = %t, want an occupation that is not a device task", task, occupied)
+	}
+	if status := fixture.apply(); status.Error != appUpdateErrorBusy || status.State != appUpdateStateIdle {
+		t.Fatalf("apply during the request status = %+v", status)
+	}
+	fixture.assertInstalledUnchanged()
+
+	app.appUpdate.mu.Lock()
+	app.appUpdate.requestIdleWait = 5 * time.Second
+	app.appUpdate.mu.Unlock()
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		close(release)
+	}()
+	if status := fixture.apply(); status.Error != "" || status.State != appUpdateStateDownloading {
+		t.Fatalf("apply status = %+v", status)
+	}
+	if code := <-finished; code != http.StatusNoContent {
+		t.Fatalf("the request in flight status = %d", code)
+	}
+	fixture.waitRestartRequested()
+}
+
+func TestAppUpdateGateCountsOnlyOtherMutations(t *testing.T) {
+	fixture := newAppUpdateFixture(t)
+	app := fixture.app
+	var counted int
+	gated := app.appUpdateGateMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		app.mu.Lock()
+		counted = app.appUpdateMutations
+		app.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	tests := []struct {
+		method, path string
+		counted      int
+		sealedStatus int
+	}{
+		{http.MethodGet, "/api/status", 0, http.StatusNoContent},
+		{http.MethodHead, "/api/status", 0, http.StatusNoContent},
+		{http.MethodOptions, "/api/status", 0, http.StatusNoContent},
+		{http.MethodPost, "/logout", 0, http.StatusNoContent},
+		{http.MethodPost, "/api/app-update/check", 0, http.StatusNoContent},
+		{http.MethodPost, "/api/app-update/apply", 0, http.StatusNoContent},
+		{http.MethodPost, "/api/backup/device", 1, http.StatusServiceUnavailable},
+		{http.MethodPut, "/api/save-config/device", 1, http.StatusServiceUnavailable},
+		{http.MethodDelete, "/api/removed-devices", 1, http.StatusServiceUnavailable},
+		{http.MethodPost, "/api/app-update-other", 1, http.StatusServiceUnavailable},
+	}
+	for _, sealed := range []bool{false, true} {
+		app.mu.Lock()
+		app.appUpdateSealed = sealed
+		app.mu.Unlock()
+		for _, test := range tests {
+			counted = -1
+			rr := httptest.NewRecorder()
+			gated.ServeHTTP(rr, httptest.NewRequest(test.method, test.path, nil))
+			wantStatus, wantCounted := http.StatusNoContent, test.counted
+			if sealed {
+				wantStatus = test.sealedStatus
+				if wantStatus == http.StatusServiceUnavailable {
+					wantCounted = -1
+				}
+			}
+			if rr.Code != wantStatus || counted != wantCounted {
+				t.Errorf("sealed = %t %s %s: status = %d counted = %d, want %d and %d", sealed, test.method, test.path, rr.Code, counted, wantStatus, wantCounted)
+			}
+			app.mu.Lock()
+			left := app.appUpdateMutations
+			app.mu.Unlock()
+			if left != 0 {
+				t.Fatalf("sealed = %t %s %s left %d requests counted", sealed, test.method, test.path, left)
+			}
+		}
+	}
 }
 
 func TestAppUpdateRejectsWrongMethods(t *testing.T) {

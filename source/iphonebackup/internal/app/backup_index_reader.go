@@ -3,6 +3,7 @@ package app
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -115,15 +116,22 @@ func streamLocalBackupIndexQuery(ctx context.Context, source backupIndexSource, 
 	if err := requireStableBackupManifest(root, "Manifest.db"); err != nil {
 		return 0, err
 	}
-	manifestPath := filepath.Join(source.Directory, "Manifest.db")
 	file, _, err := openBackupIndexRegular(root, "Manifest.db")
 	if err != nil {
 		return 0, indexReadError(i18n.BackupIndexUnavailable, errBackupIndexUnavailable, err)
 	}
-	header := make([]byte, len("SQLite format 3\x00"))
-	_, readErr := io.ReadFull(file, header)
 	defer file.Close()
-	if readErr != nil || string(header) != "SQLite format 3\x00" {
+	count, err := streamBackupIndexFile(ctx, file, filepath.Join(source.Directory, "Manifest.db"), streamer, query, onRecord)
+	if err == nil {
+		err = requireStableBackupManifest(root, "Manifest.db")
+	}
+	return count, err
+}
+
+// file 可以是原始清单，也可以是解密后的私有临时副本；manifestPath 只交给测试替身。
+func streamBackupIndexFile(ctx context.Context, file *os.File, manifestPath string, streamer backupManifestRowStreamer, query string, onRecord func(backupIndexRecord) error) (int, error) {
+	header := make([]byte, len("SQLite format 3\x00"))
+	if _, err := io.ReadFull(file, header); err != nil || string(header) != "SQLite format 3\x00" {
 		return 0, plistCorrupt(errors.New("Manifest.db is not a SQLite database"))
 	}
 	if streamer == nil {
@@ -132,34 +140,31 @@ func streamLocalBackupIndexQuery(ctx context.Context, source backupIndexSource, 
 		}
 	}
 	count := 0
-	err = streamer(ctx, manifestPath, func(row backupManifestRow) error {
+	err := streamer(ctx, manifestPath, func(row backupManifestRow) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if len(row.FileID)+len(row.Domain)+len(row.RelativePath) > backupIndexMaxRecordBytes {
+		if len(row.FileID)+len(row.Domain)+len(row.RelativePath)+len(row.File) > backupIndexMaxRecordBytes {
 			return indexReadError(i18n.BackupIndexLimit, errBackupIndexLimit, nil)
 		}
 		if count == math.MaxInt {
 			return indexReadError(i18n.BackupIndexLimit, errBackupIndexLimit, nil)
 		}
-		if err := onRecord(backupIndexRecord{FileID: row.FileID, Domain: row.Domain, RelativePath: row.RelativePath, Flags: row.Flags}); err != nil {
+		if err := onRecord(backupIndexRecord{FileID: row.FileID, Domain: row.Domain, RelativePath: row.RelativePath, Flags: row.Flags, File: row.File}); err != nil {
 			return err
 		}
 		count++
 		return nil
 	})
-	if err == nil {
-		err = requireStableBackupManifest(root, "Manifest.db")
-	}
 	return count, err
 }
 
 // readBackupManifestCSV 按记录限流，保留引号内的 CR/LF 字节，不截断真实文件名。
-// encoding/csv 会把引号内 CRLF 归一化，故此处使用严格的四列流式解析器。
+// encoding/csv 会把引号内 CRLF 归一化，故此处使用严格的四列（可带第五列 hex(file)）流式解析器。
 func readBackupManifestCSV(ctx context.Context, r io.Reader, onRow func(backupManifestRow) error) error {
 	reader := bufio.NewReaderSize(r, 32<<10)
 	for {
-		fields := make([]string, 0, 4)
+		fields := make([]string, 0, 5)
 		var field strings.Builder
 		state := byte(0) // 0 字段开始，1 普通字段，2 引号字段，3 引号结束
 		consumed := 0
@@ -214,7 +219,7 @@ func readBackupManifestCSV(ctx context.Context, r io.Reader, onRow func(backupMa
 			}
 			if c == ',' {
 				fields = append(fields, field.String())
-				if len(fields) >= 4 {
+				if len(fields) >= 5 {
 					return plistCorrupt(errors.New("too many manifest columns"))
 				}
 				field.Reset()
@@ -246,14 +251,20 @@ func readBackupManifestCSV(ctx context.Context, r io.Reader, onRow func(backupMa
 			return indexReadError(i18n.BackupIndexLimit, errBackupIndexLimit, nil)
 		}
 		fields = append(fields, field.String())
-		if len(fields) != 4 {
+		if len(fields) != 4 && len(fields) != 5 {
 			return plistCorrupt(fmt.Errorf("manifest CSV has %d columns", len(fields)))
 		}
 		flags, err := strconv.Atoi(fields[3])
 		if err != nil {
 			return plistCorrupt(fmt.Errorf("invalid manifest flags: %w", err))
 		}
-		if err := onRow(backupManifestRow{FileID: fields[0], Domain: fields[1], RelativePath: fields[2], Flags: flags}); err != nil {
+		var blob []byte
+		if len(fields) == 5 && fields[4] != "" {
+			if blob, err = hex.DecodeString(fields[4]); err != nil {
+				return plistCorrupt(fmt.Errorf("invalid manifest file column: %w", err))
+			}
+		}
+		if err := onRow(backupManifestRow{FileID: fields[0], Domain: fields[1], RelativePath: fields[2], Flags: flags, File: blob}); err != nil {
 			return err
 		}
 		if eof {

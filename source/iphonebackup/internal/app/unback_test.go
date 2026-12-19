@@ -217,7 +217,7 @@ func TestUnbackLocalArchiveAdmissionBoundaries(t *testing.T) {
 				}},
 				{"unpack", func() error { return app.Unback(context.Background(), udid) }},
 				{"check", func() error {
-					id, err := app.startBackupCheck(udid)
+					id, err := app.startBackupCheck(udid, "manifest")
 					if id != "" {
 						t.Error("rejected check created a task")
 					}

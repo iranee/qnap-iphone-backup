@@ -286,9 +286,17 @@ type application struct {
 	storageCommitted bool
 	// 应用在线更新。appUpdate 自带互斥锁，不与 mu 嵌套持有。
 	appUpdate appUpdateState
+	// appUpdateSealed 为真表示热更新即将切换文件并重启，不再接纳新任务和变更请求；由 mu 保护。
+	appUpdateSealed bool
+	// appUpdateMutations 是正在处理的变更请求数（不含更新接口自身）；由 mu 保护。
+	appUpdateMutations int
 	// requestRestart 请求优雅停机后原地重启；由 bootstrap 的 run 包装设置，测试可替换。
 	requestRestart func()
 	restartPending atomic.Bool
+	// 访问范围：false 为仅局域网（默认）。热路径只读 allowWAN；保存由 networkAccessMu 串行化。
+	allowWAN        atomic.Bool
+	networkAccessMu sync.Mutex
+	wanRejectLog    wanRejectLog
 }
 
 // NewApp 创建新的应用实例
@@ -335,6 +343,7 @@ func newApplicationWithRuntime(ctx context.Context, cfg runtimeConfig) *applicat
 		}
 	}
 	app.initializeLanguagePreference()
+	app.initializeNetworkAccess()
 	if cfg.ShareConfigFile != "" {
 		app.configStore.rootsProvider = app.backupDirectoryRoots
 	}

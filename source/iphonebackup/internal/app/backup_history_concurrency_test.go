@@ -122,7 +122,7 @@ func TestReviewHistoryShutdownCancels(t *testing.T) {
 		<-finish
 		return ctx.Err()
 	}
-	_, e = a.startHistoryReview(s, p, release)
+	_, e = a.startHistoryReview(s, p, backupCheckOptions{}, release)
 	if e != nil {
 		release()
 		t.Fatal(e)
@@ -199,7 +199,7 @@ func TestHistoryShutdownCancels(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	_, e = a.startHistoryReview(s, p, release)
+	_, e = a.startHistoryReview(s, p, backupCheckOptions{}, release)
 	if e != nil {
 		release()
 		t.Fatal(e)

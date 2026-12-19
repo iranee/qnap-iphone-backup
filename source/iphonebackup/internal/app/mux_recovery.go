@@ -116,6 +116,9 @@ func (app *application) connectionAdmissionUnsafe(d *device) error {
 	if app.connectionClosed || app.rootCtx.Err() != nil {
 		return context.Canceled
 	}
+	if app.appUpdateSealed {
+		return errAppUpdating
+	}
 	if app.connectionRecoveryActive {
 		return errConnectionRestarting
 	}

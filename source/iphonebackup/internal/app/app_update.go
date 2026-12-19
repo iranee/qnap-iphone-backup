@@ -51,7 +51,8 @@ const (
 type appUpdateState struct {
 	mu sync.Mutex
 	// config 可由测试注入；零值使用正式的清单地址和主机白名单。
-	config update.Config
+	config        update.Config
+	checkedConfig update.Config
 	// requestIdleWait、installIdleWait 为零时使用默认值；测试调小。
 	requestIdleWait time.Duration
 	installIdleWait time.Duration
@@ -62,7 +63,8 @@ type appUpdateState struct {
 	state       string
 	errorCode   string
 	checkDone   chan struct{} // 非 nil 表示有检测在进行，结束时关闭
-	applying    bool          // 热更新流程在进行（含等待重启）
+	checkFailed bool
+	applying    bool // 热更新流程在进行（含等待重启）
 }
 
 type appUpdateStatus struct {
@@ -146,21 +148,32 @@ func (app *application) startAppUpdateCheckLocked(reason string) <-chan struct{}
 }
 
 func (app *application) runAppUpdateCheck(config update.Config, reason string, done chan struct{}) {
-	ctx, cancel := context.WithTimeout(app.rootCtx, appUpdateCheckTimeout)
-	manifest, err := update.FetchManifest(ctx, config)
-	cancel()
+	root, _ := app.appUpdateRoot()
+	config, err := update.LoadConfig(root, config)
+	configFailed := err != nil
+	var manifest *update.Manifest
+	if err == nil {
+		ctx, cancel := context.WithTimeout(app.rootCtx, appUpdateCheckTimeout)
+		manifest, err = update.FetchManifest(ctx, config)
+		cancel()
+	}
 	now := app.nowTime().UTC()
 
 	state := &app.appUpdate
 	state.mu.Lock()
 	state.lastAttempt = now
 	state.checkDone = nil
+	state.checkFailed = err != nil
 	if err != nil {
-		// 检测失败不清掉上一次成功的结果。
+		if configFailed {
+			state.manifest = nil
+			state.checkedAt = time.Time{}
+		}
 		state.state = appUpdateStateFailed
 		state.errorCode = appUpdateErrorCode(err)
 	} else {
 		state.manifest = manifest
+		state.checkedConfig = config
 		state.checkedAt = now
 		state.state = appUpdateStateIdle
 		state.errorCode = ""
@@ -265,6 +278,8 @@ func (app *application) beginAppUpdateApply(ctx context.Context) (status appUpda
 	switch _, hasRoot := app.appUpdateRoot(); {
 	case state.applying || state.checkDone != nil:
 		rejected = appUpdateErrorBusy
+	case state.checkFailed && (state.manifest != nil || state.errorCode != appUpdateErrorNetwork):
+		rejected = state.errorCode
 	case !status.Available || !status.Hot || !hasRoot:
 		rejected = appUpdateErrorPackageRequired
 	case app.requestRestart == nil:
@@ -285,7 +300,7 @@ func (app *application) beginAppUpdateApply(ctx context.Context) (status appUpda
 		wait = appUpdateRequestIdleWait
 	}
 
-	if !app.appUpdateWaitForIdle(ctx, wait) {
+	if !app.appUpdateWaitForIdle(ctx, wait, false) {
 		state.mu.Lock()
 		state.applying = false
 		state.state, state.errorCode = previousState, previousError
@@ -307,16 +322,21 @@ func (app *application) appUpdateBusyUnsafe() (task, occupied bool) {
 	for _, operation := range app.nativeOperations {
 		task = task || operation.State == "running"
 	}
-	return task, task || app.connectionBusyUnsafe()
+	return task, task || app.appUpdateMutations > 0 || app.connectionBusyUnsafe()
 }
 
 // appUpdateWaitForIdle 等到没有任何任务占用为止；确有任务或等待超时返回 false。
-func (app *application) appUpdateWaitForIdle(ctx context.Context, wait time.Duration) bool {
+// seal 为真时在确认空闲的同一次加锁里封口：此后到进程重启（或更新失败解除）之前，
+// 新的设备任务和变更请求都会被拒绝，不会被重启打断。
+func (app *application) appUpdateWaitForIdle(ctx context.Context, wait time.Duration, seal bool) bool {
 	deadline := time.Now().Add(wait)
 	for {
-		app.mu.RLock()
+		app.mu.Lock()
 		task, occupied := app.appUpdateBusyUnsafe()
-		app.mu.RUnlock()
+		if !occupied && seal {
+			app.appUpdateSealed = true
+		}
+		app.mu.Unlock()
 		if !occupied {
 			return true
 		}
@@ -331,6 +351,36 @@ func (app *application) appUpdateWaitForIdle(ctx context.Context, wait time.Dura
 	}
 }
 
+var errAppUpdating = errors.New("app update is being installed; retry later")
+
+// appUpdateGateMiddleware 统计正在处理的变更请求，让更新等它们结束；封口后直接拒绝新的变更请求。
+// 更新接口自身和退出登录不计入，否则更新会把自己算成占用。
+func (app *application) appUpdateGateMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
+		if readOnly || r.URL.Path == "/logout" || strings.HasPrefix(r.URL.Path, "/api/app-update/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		app.mu.Lock()
+		sealed := app.appUpdateSealed
+		if !sealed {
+			app.appUpdateMutations++
+		}
+		app.mu.Unlock()
+		if sealed {
+			writeError(w, http.StatusServiceUnavailable, i18n.AppUpdating)
+			return
+		}
+		defer func() {
+			app.mu.Lock()
+			app.appUpdateMutations--
+			app.mu.Unlock()
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (app *application) setAppUpdateState(next string) {
 	app.appUpdate.mu.Lock()
 	app.appUpdate.state = next
@@ -340,6 +390,9 @@ func (app *application) setAppUpdateState(next string) {
 }
 
 func (app *application) failAppUpdate(code, step string, err error) {
+	app.mu.Lock()
+	app.appUpdateSealed = false
+	app.mu.Unlock()
 	app.appUpdate.mu.Lock()
 	app.appUpdate.applying = false
 	app.appUpdate.state = appUpdateStateFailed
@@ -354,7 +407,7 @@ func (app *application) runAppUpdateApply() {
 	defer cancel()
 	state := &app.appUpdate
 	state.mu.Lock()
-	config := state.config
+	config := state.checkedConfig
 	installWait := state.installIdleWait
 	state.mu.Unlock()
 	if installWait <= 0 {
@@ -417,8 +470,8 @@ func (app *application) runAppUpdateApply() {
 		app.failAppUpdate(appUpdateErrorInvalid, "webui", err)
 		return
 	}
-	// 下载期间可能有新任务开始；切换文件前再确认一次。
-	if !app.appUpdateWaitForIdle(ctx, installWait) {
+	// 下载期间可能有新任务开始；切换文件前再确认一次，并从这一刻起不再接纳新任务。
+	if !app.appUpdateWaitForIdle(ctx, installWait, true) {
 		staged.Discard()
 		app.failAppUpdate(appUpdateErrorBusy, "install", errors.New("a device task is in progress"))
 		return

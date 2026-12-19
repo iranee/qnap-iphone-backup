@@ -137,7 +137,7 @@ test('updating asks first, then follows the restart until the new version answer
   await updates.refresh();
   app.A.updateapply();
   assert.equal(seen.requests.length,1);
-  assert.deepEqual([seen.alerts[0].title,seen.alerts[0].body,seen.alerts[0].buttons.map(button=>button[0])],['更新到 V1.228？','更新时应用会重启，大约一分钟内打不开；已有备份和设置不受影响。',['取消','更新']]);
+  assert.deepEqual([seen.alerts[0].title,seen.alerts[0].body,seen.alerts[0].buttons.map(button=>button[0])],['更新到 V1.228？','更新时应用会重启\n大约一分钟内打不开\n已有备份和设置不受影响',['取消','更新']]);
   seen.alerts[0].buttons[1][1]();await settle();
   assert.deepEqual(seen.requests[1],{url:'/api/app-update/apply',method:'POST',csrf:'installation-token',redirect:'error',cache:'no-store'});
   const step=seen.sheets[0].querySelector('[data-step]');

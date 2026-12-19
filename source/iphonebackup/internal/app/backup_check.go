@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -45,6 +46,13 @@ type backupCheckResult struct {
 	MissingObjects     int64              `json:"missing_objects"`
 	InvalidRecords     int64              `json:"invalid_records"`
 	UnsupportedRecords int64              `json:"unsupported_records"`
+	// Depth 为空表示旧版只核对对象存在；manifest 另核对大小，content 再比对 Digest。
+	Depth                string `json:"depth,omitempty"`
+	SizesChecked         int64  `json:"sizes_checked,omitempty"`
+	SizeMismatches       int64  `json:"size_mismatches,omitempty"`
+	ObjectsHashed        int64  `json:"objects_hashed,omitempty"`
+	DigestMismatches     int64  `json:"digest_mismatches,omitempty"`
+	ObjectsWithoutDigest int64  `json:"objects_without_digest,omitempty"`
 }
 
 func backupCheckError(err error) (string, string) {
@@ -53,6 +61,8 @@ func backupCheckError(err error) (string, string) {
 		return "unavailable", "timeout"
 	case errors.Is(err, context.Canceled):
 		return "unavailable", "cancelled"
+	case errors.Is(err, errBackupCheckPasswordInvalid):
+		return "unavailable", "password_invalid"
 	case errors.Is(err, errBackupCheckMetadataMissing), errors.Is(err, errBackupIndexMissing):
 		return "issues", "metadata_missing"
 	case errors.Is(err, errBackupIndexCorrupt):
@@ -104,8 +114,15 @@ type backupCheckObservation struct {
 }
 
 // 调用者持有来源占用；独立读取器不访问设备、不修改清单或备份对象。
-func (limit plistReadLimit) runBackupCheck(ctx context.Context, src backupIndexSource, kind string, converter backupPlistConverter, streamer backupManifestRowStreamer, observers ...func(backupCheckObservation)) (result backupCheckResult) {
+func (limit plistReadLimit) runBackupCheck(ctx context.Context, src backupIndexSource, kind string, converter backupPlistConverter, streamer backupManifestRowStreamer, observers ...func(backupCheckObservation)) backupCheckResult {
+	return limit.runBackupCheckWith(ctx, src, kind, backupCheckOptions{}, converter, streamer, observers...)
+}
+
+func (limit plistReadLimit) runBackupCheckWith(ctx context.Context, src backupIndexSource, kind string, opts backupCheckOptions, converter backupPlistConverter, streamer backupManifestRowStreamer, observers ...func(backupCheckObservation)) (result backupCheckResult) {
 	result = backupCheckResult{Kind: kind, State: "passed", Freshness: "current", StartedAt: time.Now().UTC(), SourceKey: src.Key, SourceIdentity: src.Identity, SourceFingerprint: src.Fingerprint}
+	if kind == "manifest" {
+		result.Depth = opts.depth()
+	}
 	report := func(stage, file, outcome string, record *backupIndexRecord, err error) {
 		snapshot := result
 		if stage == "started" {
@@ -240,12 +257,46 @@ func (limit plistReadLimit) runBackupCheck(ctx context.Context, src backupIndexS
 	if kind == "quick" {
 		return
 	}
-	if encrypted {
-		result.State, result.Reason = "unavailable", "encrypted_manifest"
-		return
+	var keys backupCheckKeys
+	var onRecord func(backupIndexRecord) error
+	scan := func() (int, error) {
+		if !opts.Sizes {
+			return streamLocalBackupIndex(ctx, src, &encrypted, streamer, onRecord)
+		}
+		return streamLocalBackupIndexQuery(ctx, src, &encrypted, streamer, backupManifestCheckRowsSQL, onRecord)
 	}
-	report("manifest", "Manifest.db", "scanning", nil, nil)
-	_, err = streamLocalBackupIndex(ctx, src, &encrypted, streamer, func(row backupIndexRecord) error {
+	if encrypted {
+		if !opts.Sizes || opts.Password == "" {
+			result.State, result.Reason = "unavailable", "encrypted_manifest"
+			return
+		}
+		report("metadata", "Manifest.db", "unlocking", nil, nil)
+		var manifestKey []byte
+		keys, manifestKey, err = openBackupCheckKeys(ctx, manifest, opts.Password)
+		if err != nil {
+			fail(err)
+			return
+		}
+		defer keys.close()
+		scan = func() (int, error) {
+			if err := requireStableBackupManifest(root, "Manifest.db"); err != nil {
+				clear(manifestKey)
+				return 0, err
+			}
+			plain, err := decryptBackupManifest(ctx, root, manifestKey, opts.TempDir)
+			clear(manifestKey)
+			if err != nil {
+				return 0, err
+			}
+			defer plain.Close()
+			count, err := streamBackupIndexFile(ctx, plain, filepath.Join(src.Directory, "Manifest.db"), streamer, backupManifestCheckRowsSQL, onRecord)
+			if err == nil {
+				err = requireStableBackupManifest(root, "Manifest.db")
+			}
+			return count, err
+		}
+	}
+	onRecord = func(row backupIndexRecord) error {
 		result.RecordsChecked++
 		outcome := "metadata_only"
 		var objectErr error
@@ -257,7 +308,7 @@ func (limit plistReadLimit) runBackupCheck(ctx context.Context, src backupIndexS
 		}
 		switch row.Flags {
 		case 1:
-			err := checkBackupObject(root, strings.ToLower(row.FileID))
+			file, info, err := openBackupObject(root, strings.ToLower(row.FileID))
 			objectErr = err
 			if errors.Is(err, os.ErrNotExist) {
 				result.MissingObjects++
@@ -268,16 +319,54 @@ func (limit plistReadLimit) runBackupCheck(ctx context.Context, src backupIndexS
 				outcome = "read_failed"
 				return err
 			}
+			defer file.Close()
 			result.ObjectsChecked++
 			outcome = "object_opened"
+			if !opts.Sizes {
+				return nil
+			}
+			meta, ok := parseBackupFileMetadata(row.File)
+			if opts.Content && (!ok || len(meta.Digest) == 0) {
+				result.ObjectsWithoutDigest++
+			}
+			if ok && meta.SizeKnown {
+				result.SizesChecked++
+				// 备份期间仍在写入的数据库大小可能变化，只作提醒，不判定为异常。
+				if !backupObjectSizeMatches(info.Size(), meta.Size, meta.EncryptionKey != nil) {
+					result.SizeMismatches++
+					outcome = "size_mismatch"
+					return nil
+				}
+			}
+			if !opts.Content {
+				return nil
+			}
+			if !ok || len(meta.Digest) == 0 {
+				outcome = "digest_missing"
+				return nil
+			}
+			matched, err := backupObjectDigestMatches(ctx, file, meta, keys)
+			if err != nil {
+				objectErr = err
+				outcome = "read_failed"
+				return err
+			}
+			result.ObjectsHashed++
+			if matched {
+				outcome = "content_verified"
+			} else {
+				result.DigestMismatches++
+				outcome = "digest_mismatch"
+			}
 		case 2, 4: // 目录与符号链接的恢复信息在清单中，不要求普通文件对象。
 		default:
 			result.UnsupportedRecords++
 			outcome = "unsupported_record"
 		}
 		return nil
-	})
-	if err != nil {
+	}
+	report("manifest", "Manifest.db", "scanning", nil, nil)
+	if _, err = scan(); err != nil {
 		fail(err)
 		return
 	}
@@ -290,32 +379,10 @@ func (limit plistReadLimit) runBackupCheck(ctx context.Context, src backupIndexS
 		result.State, result.Reason = "issues", "invalid_records"
 	} else if result.MissingObjects > 0 {
 		result.State, result.Reason = "issues", "missing_objects"
+	} else if result.DigestMismatches > 0 {
+		result.State, result.Reason = "issues", "content_mismatch"
 	}
 	return
-}
-
-func checkBackupObject(root *os.Root, id string) error {
-	// 同时兼容分桶及旧版平铺对象；不跟随对象目录或文件的链接。
-	bucket, err := root.Lstat(id[:2])
-	if err == nil {
-		if !bucket.IsDir() || bucket.Mode()&os.ModeSymlink != 0 {
-			return errBackupIndexUnsafeSource
-		}
-		file, _, openErr := openBackupIndexRegular(root, id[:2]+"/"+id)
-		if openErr == nil {
-			return file.Close()
-		}
-		if !errors.Is(openErr, os.ErrNotExist) {
-			return openErr
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	file, _, err := openBackupIndexRegular(root, id)
-	if err != nil {
-		return err
-	}
-	return file.Close()
 }
 
 func validBackupCheckResult(result backupCheckResult) bool {
@@ -344,12 +411,26 @@ func validBackupCheckResult(result backupCheckResult) bool {
 		return false
 	}
 	switch result.Reason {
-	case "", "timeout", "cancelled", "metadata_missing", "metadata_invalid", "resource_limit", "unsafe_source", "read_failed", "unsupported_check", "not_finished", "encrypted_manifest", "unsupported_records", "invalid_records", "missing_objects", "source_changed", "process_restarted", "unknown_source_time":
+	case "", "timeout", "cancelled", "metadata_missing", "metadata_invalid", "resource_limit", "unsafe_source", "read_failed", "unsupported_check", "not_finished", "encrypted_manifest", "unsupported_records", "invalid_records", "missing_objects", "content_mismatch", "password_invalid", "source_changed", "process_restarted", "unknown_source_time":
+	default:
+		return false
+	}
+	switch result.Depth {
+	case "", "manifest":
+	case "content":
+		if result.Kind != "manifest" {
+			return false
+		}
 	default:
 		return false
 	}
 	for _, value := range []string{result.SourceKey, result.SourceIdentity, result.SourceFingerprint} {
 		if value != "" && !backupCheckDigestPattern.MatchString(value) {
+			return false
+		}
+	}
+	for _, n := range []int64{result.SizesChecked, result.SizeMismatches, result.ObjectsHashed, result.DigestMismatches, result.ObjectsWithoutDigest} {
+		if n < 0 {
 			return false
 		}
 	}

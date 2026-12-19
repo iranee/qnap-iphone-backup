@@ -88,6 +88,7 @@ func (app *application) setupRoutes() http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/preferences/language", app.handleLanguagePreference)
+	mux.HandleFunc("/api/preferences/network-access", app.handleNetworkAccessPreference)
 	mux.HandleFunc("/api/webui-session", app.handleWebUISession)
 	mux.HandleFunc("/api/webui-config/", app.handleRegisteredDeviceConfig)
 	if app.storageReady != nil {
@@ -181,7 +182,7 @@ func (app *application) startupMiddleware(next http.Handler) http.Handler {
 		app.mu.RLock()
 		ready, state := app.startupReadyUnsafe(), app.startupState
 		app.mu.RUnlock()
-		allowed := ready || r.URL.Path == "/logout" || r.URL.Path == "/api/preferences/language"
+		allowed := ready || r.URL.Path == "/logout" || r.URL.Path == "/api/preferences/language" || r.URL.Path == "/api/preferences/network-access"
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
 			switch r.URL.Path {
 			case "/", "/onboarding", "/notifications", "/api/status", "/api/version", "/api/events", "/api/webui-session":
@@ -302,7 +303,7 @@ func (app *application) handleStaticWebUI(w http.ResponseWriter, r *http.Request
 }
 
 func (app *application) wrapRoutes(mux http.Handler) http.Handler {
-	protected := bodyLimitMiddleware(app.startupMiddleware(mux))
+	protected := bodyLimitMiddleware(app.startupMiddleware(app.appUpdateGateMiddleware(mux)))
 	protected = app.csrfManager.Middleware(protected)
 	protected = app.authManager.Middleware(protected)
 	root := http.NewServeMux()
@@ -333,7 +334,8 @@ func (app *application) wrapRoutes(mux http.Handler) http.Handler {
 			root.ServeHTTP(w, r)
 		}
 	})
-	return securityHeadersMiddleware(app.languageMiddleware(localeMiddleware(staticBoundary)))
+	// 访问范围拦截在安全头/语言之内、所有页面/API/登录/健康检查/静态资源之前。
+	return securityHeadersMiddleware(app.languageMiddleware(localeMiddleware(app.networkAccessMiddleware(staticBoundary))))
 }
 
 type loginPageData struct {

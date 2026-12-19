@@ -124,7 +124,8 @@ type historyPointView struct {
 
 func pointView(p backupstore.Point, c backupstore.Catalog, busy bool, reason string) historyPointView {
 	v := historyPointView{JobID: p.JobID, ID: p.ID, StoreID: p.StoreID, UDID: p.UDID, Revision: c.Revision, CompletedAt: p.CompletedAt, CommittedAt: p.CommittedAt, CompletionUnknown: p.CompletionUnknown, Day: p.Day, Timezone: p.Timezone, State: p.State, Encryption: p.Generation.Kind, GenerationID: p.Generation.ID, Check: p.Check, Review: p.Review, ReviewAttempt: p.ReviewAttempt, Pinned: p.Pinned, Manual: p.Manual, Baseline: c.Baselines[p.Generation.ID] == p.ID, Reason: reason, InUse: busy, Bytes: p.Bytes, BytesKnown: p.BytesKnown, CanDelete: !busy, CanPin: true, CanCheck: !busy, CanExport: true, CheckScope: "manifest"}
-	if p.Generation.Kind != "unencrypted" {
+	// 加密版本保存了备份密码才能解密清单；没有密码时只保留备份完成时的快速检查。
+	if p.Generation.Kind != "unencrypted" && (p.Generation.Kind != "encrypted" || p.Generation.CredentialRef == "") {
 		v.CanCheck = false
 		v.CheckUnavailableReason = "encryption_unknown"
 		if p.Generation.Kind == "encrypted" {
@@ -1132,6 +1133,7 @@ func (app *application) handleBackupPoint(w http.ResponseWriter, r *http.Request
 		Confirm  string `json:"confirm"`
 		Action   string `json:"action"`
 		ID       string `json:"id"`
+		Depth    string `json:"depth"`
 	}
 	if !historyBody(w, r, &request) {
 		return
@@ -1233,7 +1235,17 @@ func (app *application) handleBackupPoint(w http.ResponseWriter, r *http.Request
 			writeError(w, 400, i18n.InvalidJSON)
 			return
 		}
-		if p.Generation.Kind != "unencrypted" {
+		depth, ok := backupCheckDepth(request.Depth)
+		if !ok {
+			writeError(w, 400, i18n.InvalidJSON)
+			return
+		}
+		opts := app.backupCheckOptionsFor(depth)
+		if p.Generation.Kind == "encrypted" {
+			env, _ := app.historyGenerationPasswordEnv(p.UDID, p.Generation)
+			opts.Password = backupPasswordFromEnv(env)
+		}
+		if p.Generation.Kind != "unencrypted" && opts.Password == "" {
 			code := i18n.HistoryCheckUnknown
 			if p.Generation.Kind == "encrypted" {
 				code = i18n.HistoryCheckEncrypted
@@ -1242,7 +1254,7 @@ func (app *application) handleBackupPoint(w http.ResponseWriter, r *http.Request
 			return
 		}
 		var id string
-		id, e = app.startHistoryReview(s, p, release)
+		id, e = app.startHistoryReview(s, p, opts, release)
 		release = nil // startHistoryReview 在成功和失败时均负责释放占用。
 		if e == nil {
 			writeJSON(w, 202, map[string]string{"id": id})
@@ -1271,7 +1283,7 @@ func (app *application) handleBackupPoint(w http.ResponseWriter, r *http.Request
 }
 
 // 调用即转移 release 所有权；所有早退及 worker 收尾均先关闭日志再释放来源。
-func (app *application) startHistoryReview(s *backupstore.Store, p backupstore.Point, release func()) (string, error) {
+func (app *application) startHistoryReview(s *backupstore.Store, p backupstore.Point, opts backupCheckOptions, release func()) (string, error) {
 	started := false
 	cleanup := release
 	finishWorker := func() {}
@@ -1286,8 +1298,8 @@ func (app *application) startHistoryReview(s *backupstore.Store, p backupstore.P
 		return "", e
 	}
 	cleanup = func() { lease.Close(); release() }
-	ctx, cancel := context.WithTimeout(app.rootCtx, backupManifestCheckTimeout)
-	run := &historyReviewRun{ID: newBackupSessionID(), Result: backupCheckResult{Kind: "manifest", State: "running", StartedAt: app.nowTime(), Freshness: "unknown"}, cancel: cancel, done: make(chan struct{})}
+	ctx, cancel := context.WithTimeout(app.rootCtx, backupCheckTimeout(opts.depth()))
+	run := &historyReviewRun{ID: newBackupSessionID(), Result: backupCheckResult{Kind: "manifest", Depth: opts.depth(), State: "running", StartedAt: app.nowTime(), Freshness: "unknown"}, cancel: cancel, done: make(chan struct{})}
 	run.Result.ID = run.ID
 	closeLog, e := app.startDeviceLog(p.UDID, run.ID, app.backupCheckLogDirectory(p.UDID, lease.Directory))
 	if e != nil {
@@ -1342,11 +1354,14 @@ func (app *application) startHistoryReview(s *backupstore.Store, p backupstore.P
 		defer finishWorker()
 		defer close(run.done)
 		defer cleanup()
-		app.addLog(p.UDID, backupSessionLog(run.ID, fmt.Sprintf("event=history.review.queued point=%q kind=manifest", p.ID)))
+		app.addLog(p.UDID, backupSessionLog(run.ID, fmt.Sprintf("event=history.review.queued point=%q kind=manifest depth=%s", p.ID, opts.depth())))
 		var result backupCheckResult
 		select {
 		case manager.slot <- struct{}{}:
-			result = app.checkBackupSourceAt(ctx, p.UDID, filepath.Dir(lease.Directory), "manifest", run.ID)
+			if opts.Content {
+				lowerBackupCheckPriority()
+			}
+			result = app.checkBackupSourceWith(ctx, p.UDID, filepath.Dir(lease.Directory), "manifest", opts, run.ID)
 			<-manager.slot
 		case <-ctx.Done():
 			result = run.Result

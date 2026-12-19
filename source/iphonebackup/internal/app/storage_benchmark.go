@@ -33,8 +33,9 @@ const (
 	storageBenchmarkMaxSize = 64 << 10
 	storageBenchmarkFolder  = "storage-benchmarks"
 	// 手机到备份目录这一步的总时限、读取时限和最小有效字节数。
-	storageBenchmarkDeviceBudget = 75 * time.Second
-	storageBenchmarkDeviceRead   = 15 * time.Second
+	// 手机休眠时这些调用只会空等，时限收紧到秒级，不让它拖住目录测速。
+	storageBenchmarkDeviceBudget = 20 * time.Second
+	storageBenchmarkDeviceRead   = 8 * time.Second
 	storageBenchmarkDeviceMin    = 1 << 20
 	storageBenchmarkNotice  = "写入速度包含文件 fsync；读取可能命中系统缓存，不代表裸盘速度。此测试仅验证所选目录的小规模读写与数据一致性，不能判断整块磁盘健康。"
 )
@@ -512,7 +513,9 @@ func (app *application) measureStorageBenchmarkDevice(ctx context.Context, root 
 		out.Status, out.Reason = "skipped", "no_media"
 		return out
 	}
-	metadata, err := app.liveMediaStat(ctx, d, pick.Path)
+	statCtx, stopStat := context.WithTimeout(ctx, storageBenchmarkDeviceRead)
+	metadata, err := app.liveMediaStat(statCtx, d, pick.Path)
+	stopStat()
 	if err != nil || metadata.Size < storageBenchmarkDeviceMin {
 		return out
 	}

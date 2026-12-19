@@ -875,9 +875,9 @@ test('management controls are grouped list rows with accessible refresh and inde
   const group=name=>app.get(name).parentElement.children.map(node=>node.getAttribute('data-h'));
   assert.deepEqual(group('pin'),['pin']);
   assert.deepEqual(group('unpin-confirm'),['unpin-confirm','unpin-discard']);
-  assert.deepEqual(group('check-start'),[null,'check-start','check-cancel']);
+  assert.deepEqual(group('check-start'),[null,'check-start','check-content','check-cancel']);
   assert.deepEqual(group('export-start'),['export-start','export','export-download','export-cancel']);
-  for(const name of ['pin','unpin-confirm','unpin-discard','check-start','check-cancel','export-start','export-download','export-cancel']){
+  for(const name of ['pin','unpin-confirm','unpin-discard','check-start','check-content','check-cancel','export-start','export-download','export-cancel']){
     const row=app.get(name);
     assert.equal(row.classList.contains('rw'),true,name);assert.equal(row.classList.contains('tap'),true,name);
     assert.equal(row.classList.contains('nh-button'),false,name);assert.equal(row.parentElement.classList.contains('gp'),true,name);
@@ -885,7 +885,7 @@ test('management controls are grouped list rows with accessible refresh and inde
   assert.equal(app.get('pin').textContent,t('固定保留'));assert.equal(app.get('export-download').tagName,'A');
   assert.equal(app.get('check-result').closest('.gp'),app.get('check-start').parentElement);
   assert.equal(app.get('export-result').closest('[data-h="export"]'),app.get('export'));
-  assert.deepEqual(app.SC.querySelectorAll('.gh').map(node=>node.textContent),[t('保留状态'),t('清单检查'),t('下载备份')]);
+  assert.deepEqual(app.SC.querySelectorAll('.gh').map(node=>node.textContent),[t('保留状态'),t('备份检查'),t('下载备份')]);
   for(const name of ['unpin','check-cancel','export','export-download','export-cancel','delete-reason'])assert.equal(app.get(name).hidden,true,name);
   assert.equal(app.get('unpin-confirm').disabled,true);assert.equal(app.posts.length,0);
   const danger=app.get('delete').parentElement;
@@ -959,7 +959,18 @@ test('management-only CSS keeps list rows and the refresh button without changin
 });
 test('pin/unpin preview shows affected dates, preserves exact token/revision, and refreshes after success',async()=>{const app=await fixture({pinned:true}).page('archiveManage');await app.get('pin').onclick();assert.deepEqual(app.posts[0].body,{revision:7,pinned:false});assert.ok(app.posts[0].route.endsWith('/pin-preview'));assert.ok(app.get('affected').textContent.includes(date('2026-12-01T10:00:00Z')));assert.ok(!app.get('affected').textContent.includes('4'.repeat(32)));assert.equal(app.posts.length,1);await app.get('unpin-confirm').onclick();assert.deepEqual(app.posts[1].body,{revision:7,pinned:false,token:'3'.repeat(32)});assert.ok(app.effects.some(x=>x[0]==='changed'));assert.equal(app.get('pin').textContent,t('固定保留'));app.close();});
 test('pin true does not invent unpin token; discard preview causes no mutation',async()=>{const app=await fixture().page('archiveManage');await app.get('pin').onclick();assert.deepEqual(app.posts[0].body,{revision:7,pinned:true});await app.get('pin').onclick();assert.equal(app.posts.length,2);app.get('unpin-discard').onclick();assert.equal(app.posts.length,2);assert.equal(app.get('unpin').hidden,true);app.close();});
-test('manifest check starts/cancels with exact fields and displays result/saved warning',async()=>{const app=await fixture().page('archiveManage');await app.get('check-start').onclick();assert.deepEqual(app.posts[0].body,{revision:7,action:'start'});assert.equal(app.get('check-cancel').hidden,false);await app.get('check-cancel').onclick();assert.deepEqual(app.posts[1].body,{action:'cancel',id:JOB});assert.ok(app.get('check-result').textContent.includes(t('检查未完成')));app.close();});
+test('manifest check starts/cancels with exact fields and displays result/saved warning',async()=>{const app=await fixture().page('archiveManage');await app.get('check-start').onclick();assert.deepEqual(app.posts[0].body,{revision:7,action:'start',depth:'manifest'});assert.equal(app.get('check-cancel').hidden,false);await app.get('check-cancel').onclick();assert.deepEqual(app.posts[1].body,{action:'cancel',id:JOB});assert.ok(app.get('check-result').textContent.includes(t('检查未完成')));app.close();});
+test('content verification sends depth and shows counts with translated reasons',async()=>{
+  const app=await fixture().page('archiveManage');assert.equal(app.get('check-content').textContent,t('开始内容核验'));
+  await app.get('check-content').onclick();assert.deepEqual(app.posts[0].body,{revision:7,action:'start',depth:'content'});assert.ok(app.posts[0].route.endsWith('/check'));app.close();
+  const result={kind:'manifest',depth:'content',state:'issues',reason:'content_mismatch',checked_at:'2026-12-03T11:19:00Z',objects_checked:1200,missing_objects:0,size_mismatches:2,objects_hashed:1180,digest_mismatches:3,objects_without_digest:18};
+  const done=await fixture({get:route=>route.endsWith('/check')?{id:JOB,saved:true,result}:point({review:{...result}})}).page('archiveManage');
+  const n=v=>v.toLocaleString('en');
+  assert.equal(done.get('check-result').textContent,[t('内容核验'),t('检查发现问题'),t('文件内容与清单记录不一致'),t('核对 {0} 个文件',n(1200)),t('{0} 个大小不同（仅提醒）',n(2)),t('比对内容 {0} 个',n(1180)),t('{0} 个内容不一致',n(3)),t('{0} 个无校验值未核验',n(18)),date(result.checked_at)].join(' · '));done.close();
+  const locked={kind:'manifest',depth:'manifest',state:'unavailable',reason:'password_invalid',checked_at:'2026-12-03T11:19:00Z',objects_checked:0};
+  const bad=await fixture({get:route=>route.endsWith('/check')?{id:JOB,saved:true,result:locked}:point()}).page('archiveManage');
+  assert.equal(bad.get('check-result').textContent,[t('清单检查'),t('检查未完成'),t('已保存的备份密码无法解开这份备份'),date(locked.checked_at)].join(' · '));bad.close();
+});
 test('export prepares real handle, canonical single-use download, then polls/cancels without false saved claim',async()=>{const app=await fixture().page('archiveManage');await app.get('export-start').onclick();assert.deepEqual(app.posts[0].body,{});assert.ok(app.posts[0].route.endsWith('/exports'));assert.equal(app.get('export-download').getAttribute('href'),`/api/backup-export/${EXPORT}/download`);let prevented=false;app.get('export-download').onclick({preventDefault(){prevented=true;}});assert.equal(prevented,false);await tick();assert.equal(app.get('export-download').hidden,true);await app.get('refresh').onclick();assert.ok(app.gets.some(x=>x.route.endsWith('/exports/'+EXPORT)));await app.get('export-cancel').onclick();assert.equal(app.posts.at(-1).method,'DELETE');assert.ok(app.posts.at(-1).route.endsWith('/exports/'+EXPORT));assert.ok(app.get('export-result').textContent.includes(t('导出已取消。')));app.close();});
 test('management source revision change prevents writing and discards unpin preview',async()=>{let reads=0;const app=await fixture({get:route=>route.endsWith('/check')?{id:JOB,saved:true,result:{kind:'manifest',state:'passed'}}:point({revision:++reads===1?7:8})}).page('archiveManage');await app.get('pin').onclick();assert.equal(app.posts.length,0);assert.equal(app.get('unpin').hidden,true);assert.ok(app.get('error').textContent.includes('变化'));app.close();});
 test('current file browser never gains historical mutation controls',async()=>{const app=await fixture({current:true}).page('archiveFiles');assert.equal(app.get('pin'),null);assert.equal(app.get('check-start'),null);assert.equal(app.get('export-start'),null);assert.equal(app.posts.length,0);app.close();});

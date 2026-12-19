@@ -1526,5 +1526,6 @@ func (app *application) startHistoryCurrentWrite(job *backupJob, run *backupHist
 }
 
 func historyCheckEvidence(r backupCheckResult) backupstore.Check {
-	return backupstore.Check{State: r.State, Scope: r.Kind, CheckedAt: r.CompletedAt, PlistFile: r.PlistFile, PlistLimitMiB: r.PlistLimitMiB, Reason: r.Reason, MetadataComplete: r.MetadataComplete, ManifestComplete: r.ManifestComplete, RecordsChecked: r.RecordsChecked, ObjectsChecked: r.ObjectsChecked, MissingObjects: r.MissingObjects, InvalidRecords: r.InvalidRecords, UnsupportedRecords: r.UnsupportedRecords}
+	return backupstore.Check{State: r.State, Scope: r.Kind, CheckedAt: r.CompletedAt, PlistFile: r.PlistFile, PlistLimitMiB: r.PlistLimitMiB, Reason: r.Reason, MetadataComplete: r.MetadataComplete, ManifestComplete: r.ManifestComplete, RecordsChecked: r.RecordsChecked, ObjectsChecked: r.ObjectsChecked, MissingObjects: r.MissingObjects, InvalidRecords: r.InvalidRecords, UnsupportedRecords: r.UnsupportedRecords,
+		Depth: r.Depth, SizesChecked: r.SizesChecked, SizeMismatches: r.SizeMismatches, ObjectsHashed: r.ObjectsHashed, DigestMismatches: r.DigestMismatches, ObjectsWithoutDigest: r.ObjectsWithoutDigest}
 }

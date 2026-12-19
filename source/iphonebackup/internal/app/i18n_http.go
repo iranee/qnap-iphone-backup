@@ -66,6 +66,8 @@ func operationErrorPayload(w http.ResponseWriter, err error, fallbackCode string
 		code = i18n.DeviceRemovedOperation
 	case errors.Is(err, errDeviceRemovalPending):
 		code = i18n.RemovalPending
+	case errors.Is(err, errAppUpdating):
+		code = i18n.AppUpdating
 	case errors.Is(err, errConnectionRestarting):
 		code = i18n.ConnectionRestarting
 	case errors.Is(err, errConnectionUnavailable):

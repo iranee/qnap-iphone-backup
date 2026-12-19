@@ -88,7 +88,13 @@ func (app *application) saveLanguagePreference(language string) error {
 // Directory fsync failures after commit are durability warnings, not failed saves
 // (including platforms that do not support directory fsync).
 func writeLanguagePreference(path, language string) error {
-	data, err := json.Marshal(languagePreference{Language: language})
+	return writePreferenceFile(path, languagePreference{Language: language})
+}
+
+// writePreferenceFile replaces a small preference file atomically: temp file in
+// the same directory, fsync, rename, then a best-effort directory fsync.
+func writePreferenceFile(path string, value any) error {
+	data, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}

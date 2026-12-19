@@ -26,6 +26,7 @@ type backupManifestRow struct {
 	Domain       string
 	RelativePath string
 	Flags        int
+	File         []byte
 }
 
 type backupManifestRowStreamer func(context.Context, string, func(backupManifestRow) error) error
@@ -314,6 +315,9 @@ func streamBackupManifestFileRows(ctx context.Context, binary string, file *os.F
 }
 
 const backupManifestAllRowsSQL = "SELECT fileID, domain, relativePath, flags FROM Files ORDER BY domain, relativePath;"
+
+// 第五列是 MBFile 归档的十六进制，只供完整性检查核对大小和摘要。
+const backupManifestCheckRowsSQL = "SELECT fileID, domain, relativePath, flags, hex(file) FROM Files ORDER BY domain, relativePath;"
 
 // query is internal SQL only; callers must validate any interpolated fileID.
 func streamBackupManifestFileQuery(ctx context.Context, binary string, file *os.File, query string, onRow func(backupManifestRow) error) error {

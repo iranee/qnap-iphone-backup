@@ -20,7 +20,7 @@ type backupCheckRun struct {
 }
 
 // 手动检查占用当前备份，避免备份、删除、解包或配置变更与读取并发。
-func (app *application) startBackupCheck(udid string) (string, error) {
+func (app *application) startBackupCheck(udid, depth string) (string, error) {
 	app.mu.RLock()
 	known := app.configs[udid] != nil || app.devices[udid] != nil
 	app.mu.RUnlock()
@@ -36,14 +36,19 @@ func (app *application) startBackupCheck(udid string) (string, error) {
 	probeCtx, probeCancel := context.WithTimeout(app.rootCtx, backupQuickCheckTimeout)
 	encrypted := app.backupSourceIsEncrypted(probeCtx, udid, filepath.Dir(backupPath))
 	probeCancel()
+	opts := app.backupCheckOptionsFor(depth)
 	if encrypted {
+		env, _ := app.backupPasswordEnvAt(udid, filepath.Dir(backupPath))
+		opts.Password = backupPasswordFromEnv(env)
+	}
+	if encrypted && opts.Password == "" {
 		release()
 		return "", &i18n.Error{Code: i18n.HistoryCheckEncrypted, Cause: errBackupIndexEncrypted}
 	}
 	manager := app.backupIndexManager()
-	ctx, cancel := context.WithTimeout(app.rootCtx, backupManifestCheckTimeout)
+	ctx, cancel := context.WithTimeout(app.rootCtx, backupCheckTimeout(depth))
 	run := &backupCheckRun{id: newBackupSessionID(), cancel: cancel, done: make(chan struct{})}
-	result := backupCheckResult{ID: run.id, Kind: "manifest", State: "running", Freshness: "unknown", StartedAt: app.nowTime()}
+	result := backupCheckResult{ID: run.id, Kind: "manifest", Depth: depth, State: "running", Freshness: "unknown", StartedAt: app.nowTime()}
 	app.bindCurrentHistoryCheck(udid, filepath.Dir(backupPath), &result)
 	closeLog, err := app.startDeviceLog(udid, run.id, app.backupCheckLogDirectory(udid, backupPath))
 	if err != nil {
@@ -83,10 +88,13 @@ func (app *application) startBackupCheck(udid string) (string, error) {
 		defer cancel()
 		defer close(run.done)
 		defer func() { closeLog(); release() }()
-		app.addLog(udid, backupSessionLog(run.id, "event=backup.check.queued kind=manifest"))
+		app.addLog(udid, backupSessionLog(run.id, "event=backup.check.queued kind=manifest depth="+depth))
 		select {
 		case manager.slot <- struct{}{}:
-			result = app.checkBackupSourceAt(ctx, udid, filepath.Dir(backupPath), "manifest", run.id)
+			if opts.Content {
+				lowerBackupCheckPriority()
+			}
+			result = app.checkBackupSourceWith(ctx, udid, filepath.Dir(backupPath), "manifest", opts, run.id)
 			<-manager.slot
 		case <-ctx.Done():
 			app.logBackupCheckObservation(udid, run.id, backupCheckObservation{Stage: "started", Outcome: "running", Result: result})
@@ -138,9 +146,10 @@ func (app *application) backupCheckLogDirectory(udid, backupPath string) string 
 }
 
 func backupCheckLogSummary(result backupCheckResult) string {
-	return fmt.Sprintf("kind=%s state=%s reason=%q freshness=%s metadata_complete=%t manifest_complete=%t records_checked=%d objects_checked=%d missing_objects=%d invalid_records=%d unsupported_records=%d content_hash_checked=false",
+	return fmt.Sprintf("kind=%s state=%s reason=%q freshness=%s metadata_complete=%t manifest_complete=%t records_checked=%d objects_checked=%d missing_objects=%d invalid_records=%d unsupported_records=%d depth=%s sizes_checked=%d size_mismatches=%d objects_hashed=%d digest_mismatches=%d objects_without_digest=%d content_hash_checked=%t",
 		result.Kind, result.State, result.Reason, result.Freshness, result.MetadataComplete, result.ManifestComplete,
-		result.RecordsChecked, result.ObjectsChecked, result.MissingObjects, result.InvalidRecords, result.UnsupportedRecords)
+		result.RecordsChecked, result.ObjectsChecked, result.MissingObjects, result.InvalidRecords, result.UnsupportedRecords,
+		result.Depth, result.SizesChecked, result.SizeMismatches, result.ObjectsHashed, result.DigestMismatches, result.ObjectsWithoutDigest, result.ObjectsHashed > 0)
 }
 
 func (app *application) logBackupCheckResult(udid string, result backupCheckResult, causes ...error) {
@@ -174,7 +183,16 @@ func (app *application) logBackupCheckObservation(udid, operationID string, obse
 	}
 }
 
+// 解密后的清单只写入应用私有配置目录，不放进备份目录或共享临时目录。
+func (app *application) backupCheckOptionsFor(depth string) backupCheckOptions {
+	return backupCheckOptions{TempDir: filepath.Join(app.paths.ConfigsRoot, "check-tmp")}.withDepth(depth)
+}
+
 func (app *application) checkBackupSourceAt(ctx context.Context, udid, root, kind string, operationIDs ...string) backupCheckResult {
+	return app.checkBackupSourceWith(ctx, udid, root, kind, backupCheckOptions{}, operationIDs...)
+}
+
+func (app *application) checkBackupSourceWith(ctx context.Context, udid, root, kind string, opts backupCheckOptions, operationIDs ...string) backupCheckResult {
 	operationID := ""
 	if len(operationIDs) > 0 {
 		operationID = operationIDs[0]
@@ -186,13 +204,16 @@ func (app *application) checkBackupSourceAt(ctx context.Context, udid, root, kin
 	var result backupCheckResult
 	if err != nil {
 		result = backupCheckResult{ID: operationID, Kind: kind, State: "running", StartedAt: app.nowTime(), Freshness: "unknown", SourceKey: src.Key}
+		if kind == "manifest" {
+			result.Depth = opts.depth()
+		}
 		observe(backupCheckObservation{Stage: "started", Outcome: "running", Result: result})
 		result.State, result.Reason = backupCheckError(err)
 		result.CompletedAt = app.nowTime()
 		observe(backupCheckObservation{Stage: "error", Outcome: "failed", Result: result, Error: err})
 		app.logBackupCheckResult(udid, result, err)
 	} else {
-		result = app.plistLimit().runBackupCheck(ctx, src, kind, nil, app.manifestRows, observe)
+		result = app.plistLimit().runBackupCheckWith(ctx, src, kind, opts, nil, app.manifestRows, observe)
 		result.ID = operationID
 	}
 	result.StartedAt = app.inDeploymentTime(result.StartedAt)
@@ -218,6 +239,7 @@ func (app *application) handleBackupCheck(w http.ResponseWriter, r *http.Request
 	var request struct {
 		Action string `json:"action"`
 		ID     string `json:"id"`
+		Depth  string `json:"depth"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
 	if err := decodeRequestJSON(r, &request); err != nil {
@@ -241,7 +263,12 @@ func (app *application) handleBackupCheck(w http.ResponseWriter, r *http.Request
 		writeError(w, 400, i18n.InvalidJSON)
 		return
 	}
-	id, err := app.startBackupCheck(udid)
+	depth, ok := backupCheckDepth(request.Depth)
+	if !ok {
+		writeError(w, 400, i18n.InvalidJSON)
+		return
+	}
+	id, err := app.startBackupCheck(udid, depth)
 	if err != nil {
 		if errors.Is(err, errBackupIndexEncrypted) {
 			writeOperationError(w, http.StatusUnprocessableEntity, err, i18n.HistoryCheckEncrypted)
@@ -461,7 +488,8 @@ func (s currentBackupCheckSource) pointResult() *backupCheckResult {
 	if backupJobIDPattern.MatchString(p.JobID) {
 		id = p.JobID
 	}
-	return &backupCheckResult{ID: id, Kind: c.Scope, State: c.State, Reason: c.Reason, PlistFile: c.PlistFile, PlistLimitMiB: c.PlistLimitMiB, StartedAt: c.CheckedAt, CompletedAt: c.CheckedAt, SourceRef: s.ref, Freshness: "unknown", MetadataComplete: c.MetadataComplete, ManifestComplete: c.ManifestComplete, RecordsChecked: c.RecordsChecked, ObjectsChecked: c.ObjectsChecked, MissingObjects: c.MissingObjects, InvalidRecords: c.InvalidRecords, UnsupportedRecords: c.UnsupportedRecords}
+	return &backupCheckResult{ID: id, Kind: c.Scope, State: c.State, Reason: c.Reason, PlistFile: c.PlistFile, PlistLimitMiB: c.PlistLimitMiB, StartedAt: c.CheckedAt, CompletedAt: c.CheckedAt, SourceRef: s.ref, Freshness: "unknown", MetadataComplete: c.MetadataComplete, ManifestComplete: c.ManifestComplete, RecordsChecked: c.RecordsChecked, ObjectsChecked: c.ObjectsChecked, MissingObjects: c.MissingObjects, InvalidRecords: c.InvalidRecords, UnsupportedRecords: c.UnsupportedRecords,
+		Depth: c.Depth, SizesChecked: c.SizesChecked, SizeMismatches: c.SizeMismatches, ObjectsHashed: c.ObjectsHashed, DigestMismatches: c.DigestMismatches, ObjectsWithoutDigest: c.ObjectsWithoutDigest}
 }
 
 func (app *application) backupTaskDeviceNameUnsafe(udid string) string {

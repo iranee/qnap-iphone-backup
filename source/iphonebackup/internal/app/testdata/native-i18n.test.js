@@ -420,7 +420,7 @@ test('all native catalog rows retain their counts, one English column and number
   for (const [name, rows, keys] of [
     ['catalog-core.js', 703, 703], ['catalog-native.js', 521, 521], // Includes the unified notification-settings entry.
     ['catalog-content.js', 519, 518], ['catalog-task.js', 799, 799],
-    ['backend-messages.js', 1069, 1068], ['catalog-next.js', 563, 563]
+    ['backend-messages.js', 1069, 1068], ['catalog-next.js', 581, 581] // Includes the speed-test cancel/elapsed, access-range, About and Liquid Glass entries.
   ]) {
     const entries = [...readNative(name).matchAll(/^\s*("(?:\\.|[^"\\])*"):\s*(\[.*\]),?\s*$/gm)];
     if (name === 'catalog-native.js') {

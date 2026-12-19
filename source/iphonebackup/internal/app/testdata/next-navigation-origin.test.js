@@ -25,6 +25,7 @@ function navigation(root) {
     const bd = {scrollTop:0, scrollTo({top}) {this.scrollTop=top;}};
     const nb = {classList:{toggle:()=>{}}};
     return {
+      get isConnected() {return SC.children.includes(this);},
       classList:{contains:n=>names.has(n), add:(...ns)=>ns.forEach(n=>names.add(n)), remove:(...ns)=>ns.forEach(n=>names.delete(n))},
       remove() {SC.children=SC.children.filter(e=>e!==this);},
       replaceWith(e) {const i=SC.children.indexOf(this); assert.ok(i>=0); SC.children[i]=e;},
@@ -47,7 +48,7 @@ function navigation(root) {
     isDev:n=>['home','bk','tasks','set'].includes(n), cur:()=>S.devices.find(d=>d.id===S.dev), cfg:()=>S.setDev===S.dev?S.set:null,
     el:element, esc:x=>String(x), t:x=>x,T:x=>x,ic:()=>'',deviceKind:()=>'',busyDev:()=>false,startupNotice:()=>'',note:()=>'',
     $:()=>null,tabs:()=>{},document:{activeElement:null,addEventListener:(name,handler)=>{handlers[name]=handler;}},
-    setTimeout:fn=>{timers.push(fn);}, requestAnimationFrame:fn=>fn(),rememberNavigation:()=>writes.push([S.tab,S.dev]),
+    setTimeout:fn=>{timers.push(fn);}, afterTransition:(_e,_property,done)=>timers.push(done),requestAnimationFrame:fn=>fn(),rememberNavigation:()=>writes.push([S.tab,S.dev]),
     run:fn=>Promise.resolve().then(fn),loadSettings,ctx:{loadSettings},identity:()=>()=>true,policyStatus:()=>'',pollPolicy:async()=>{}});
   vm.runInContext(section('function mk(', 'let sideSig=') + section('function go(', 'let toastTimer;') + '\nglobalThis.navigation={nav,go,back,draw,openPage,pages};',context);
   vm.runInContext('A.go='+app.match(/^go:(.+),$/m)[1]+';',context);

@@ -35,7 +35,7 @@ func TestManualCheckTaskOutcomeMatchesAttempt(t *testing.T) {
 			}
 			manager := app.backupIndexManager()
 			manager.slot <- struct{}{}
-			id, err := app.startBackupCheck("OFFLINE")
+			id, err := app.startBackupCheck("OFFLINE", "manifest")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +82,7 @@ func TestHistoryReviewTimeoutIsInterruptedAndKeepsReason(t *testing.T) {
 	}
 	manager := app.backupIndexManager()
 	manager.slot <- struct{}{}
-	id, err := app.startHistoryReview(store, point, release)
+	id, err := app.startHistoryReview(store, point, backupCheckOptions{}, release)
 	if err != nil {
 		<-manager.slot
 		release()
@@ -182,7 +182,7 @@ func TestHistoryReviewLogRootResultAndReleaseOrder(t *testing.T) {
 			manager.slot <- struct{}{}
 			var sink *deviceOperationLog
 			released := false
-			id, err := app.startHistoryReview(store, point, func() {
+			id, err := app.startHistoryReview(store, point, backupCheckOptions{}, func() {
 				if app.activeDeviceLog(point.UDID) != nil {
 					t.Error("source released while log still bound")
 				}
@@ -362,7 +362,7 @@ func TestHistoryReviewEarlyFailuresReleaseOwnership(t *testing.T) {
 				defer clear(service.reviews)
 			}
 			releases := 0
-			id, err := app.startHistoryReview(store, point, func() {
+			id, err := app.startHistoryReview(store, point, backupCheckOptions{}, func() {
 				releases++
 				if app.activeDeviceLog(point.UDID) != nil {
 					t.Error("early failure released source before closing log")

@@ -891,6 +891,7 @@ function appErrorFixture(options){
   f.root.append=s=>{s.parent=f.root;f.root.children.push(s);f.sheets.push(s)};
   f.root.querySelectorAll=selector=>selector==='.shw:not(.off)'?query('.shw').filter(s=>!s.classList.contains('off')):query(selector);
   const context=vm.createContext({SC:f.root,t,esc,isIdentityError,requestAnimationFrame:fn=>fn(),lock:()=>{},
+    revealSheet:s=>{f.root.append(s);return s},
     el:(tag,cls,html)=>{const e=new Element(tag);if(cls)e.classList.add(cls);if(html!=null)e.innerHTML=html;e.dataset={};for(const b of e.querySelectorAll('button'))b.dataset={i:b.attrs['data-i']};return e},
     // Keep the closed DOM attached, as during the real closing animation.
     shut:s=>s.classList.add('off'),workflow:{reset:()=>{f.effects.push(['workflow-reset']);f.workflow.reset()}},
@@ -1114,4 +1115,251 @@ test('a rejected or failed sign-out stays on the page and reports why',async()=>
 test('the sign-out action no longer submits a form that the server refuses',()=>{
   assert.match(appSource,/\blogout:\(\)=>signOut\(\)\.catch\(fail\),/);
   assert.doesNotMatch(appSource,/action='\/logout'/);
+});
+
+// Execute the latest shared implementation, even before the embedded mirror is synced.
+// These synthetic geometry tests do not claim browser or visual acceptance.
+const interactionAppSource=await readFile(new URL('../../../../../shared/webui/js/app.js',import.meta.url),'utf8');
+const interactionUISource=await readFile(new URL('../../../../../shared/webui/js/ui.js',import.meta.url),'utf8');
+function interactionSection(source,from,to){
+  const start=source.indexOf(from),end=source.indexOf(to,start);
+  assert.ok(start>=0&&end>start,`real source section exists: ${from} -> ${to}`);
+  return source.slice(start,end);
+}
+function interactionEvents(target={}){
+  const listeners=new Map();
+  return Object.assign(target,{listeners,
+    addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn)},
+    removeEventListener(type,fn){listeners.get(type)?.delete(fn)},
+    dispatch(type,extra={}){const event={target:this,...extra,type};for(let node=this;node;node=node.parent){event.currentTarget=node;for(const fn of [...(node.listeners?.get(type)||[])])fn(event)}}});
+}
+function interactionClock(){
+  let now=0,id=0;const frames=new Map(),timers=new Map();
+  return {frames,timers,
+    requestAnimationFrame:fn=>{frames.set(++id,fn);return id},
+    setTimeout:(fn,delay=0)=>{timers.set(++id,{fn,at:now+Math.max(0,delay)});return id},
+    clearTimeout:key=>timers.delete(key),
+    frame(){const jobs=[...frames.values()];frames.clear();jobs.forEach(fn=>fn(now))},
+    tick(ms=0){const end=now+ms;let steps=0;for(;;){const next=[...timers].filter(([,job])=>job.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;assert.ok(++steps<1000,'bounded fake timer work');timers.delete(next[0]);now=next[1].at;next[1].fn()}now=end}};
+}
+function interactionDOM(){
+  const Base=dom();
+  const initialize=node=>{
+    Object.setPrototypeOf(node,Element.prototype);node.tagName=node.tagName.toUpperCase();
+    const classes=new Set((node.attrs.class||'').split(/\s+/).filter(Boolean));
+    node.classList={contains:x=>classes.has(x),add:(...xs)=>xs.forEach(x=>classes.add(x)),remove:(...xs)=>xs.forEach(x=>classes.delete(x)),toggle(x,force){const on=force===undefined?!classes.has(x):!!force;on?classes.add(x):classes.delete(x);return on}};
+    node.dataset=Object.fromEntries(Object.entries(node.attrs).filter(([key])=>key.startsWith('data-')).map(([key,value])=>[key.slice(5),value]));
+    const properties=new Map();node.style={properties,writes:[],setProperty(key,value){properties.set(key,value);this.writes.push([key,value])},getPropertyValue:key=>properties.get(key)||''};
+    node.scrollTop=0;node.rect={top:0,bottom:800};node.removeCount=0;node.blurCount=0;node.focusCalls=[];
+    node.computed={transitionProperty:'transform',transitionDuration:'0.2s',transitionDelay:'0s'};
+    interactionEvents(node);node.children.forEach(initialize);return node;
+  };
+  class Element extends Base{
+    constructor(tag='div',cls=''){super(tag);this.attrs.class=cls;initialize(this)}
+    get innerHTML(){return this.html}
+    set innerHTML(html){super.innerHTML=html;this.children.forEach(initialize)}
+    get parentElement(){return this.parent}
+    get ownerDocument(){return this.doc||this.parent?.ownerDocument}
+    append(...nodes){for(const node of nodes){if(node.parent)node.parent.children=node.parent.children.filter(x=>x!==node);node.parent=this;this.children.push(node)}}
+    contains(node){for(let x=node;x;x=x.parent)if(x===this)return true;return false}
+    matches(selector){return selector.split(',').some(part=>{
+      let text=part.trim();const excluded=[...text.matchAll(/:not\(([^)]+)\)/g)];if(excluded.some(([,value])=>this.matches(value)))return false;
+      text=text.replace(/:not\([^)]+\)/g,'');const tag=text.match(/^[\w-]+/)?.[0];if(tag&&this.tagName!==tag.toUpperCase())return false;
+      if([...text.matchAll(/\.([\w-]+)/g)].some(([,name])=>!this.classList.contains(name)))return false;
+      return [...text.matchAll(/\[([^\]]+)\]/g)].every(([,name])=>name==='inert'?!!this.inert:Object.hasOwn(this.attrs,name));
+    })}
+    closest(selector){for(let node=this;node;node=node.parent)if(node.matches(selector))return node;return null}
+    querySelectorAll(selector){const found=[];const visit=node=>{for(const child of node.children){if(child.matches(selector))found.push(child);visit(child)}};visit(this);return found}
+    getBoundingClientRect(){let scroll=0;for(let node=this.parent;node;node=node.parent)scroll+=node.scrollTop;return {...this.rect,top:this.rect.top-scroll,bottom:this.rect.bottom-scroll}}
+    focus(options){this.focusCalls.push(options);if(this.ownerDocument)this.ownerDocument.activeElement=this}
+    blur(){this.blurCount++;if(this.ownerDocument?.activeElement===this)this.ownerDocument.activeElement=this.ownerDocument.body}
+    remove(){this.removeCount++;super.remove()}
+  }
+  return Element;
+}
+function interactionFixture({viewport=true,height=800,offsetTop=0,scale=1}={}){
+  const Element=interactionDOM(),clock=interactionClock(),document=interactionEvents(),root=new Element();root.root=true;root.doc=document;document.body=root;document.activeElement=root;
+  const SC=new Element('main'),page=new Element('section','pg'),opener=new Element('button');root.append(SC);SC.append(page);page.append(opener);
+  const vv=viewport?interactionEvents({height,offsetTop,scale}):null;
+  const window=interactionEvents({innerWidth:390,innerHeight:800,visualViewport:vv});
+  const context=vm.createContext({window,document,SC,esc,...clock,getComputedStyle:node=>node.computed,
+    el:(tag,cls,html)=>{const node=new Element(tag,cls);if(html!=null)node.innerHTML=html;return node}});
+  vm.runInContext(interactionSection(interactionUISource,'export function afterTransition(','let dialogVisibilityChanged').replace(/^export /,'')+
+    interactionSection(interactionAppSource,'function lock(){','function asheet(')+
+    interactionSection(interactionAppSource,'function alertx(','function pick(')+
+    interactionSection(interactionAppSource,'const viewport=window.visualViewport;','new ResizeObserver(')+
+    '\nglobalThis.interaction={sheet,shut,revealSheet,alertx,afterTransition};',context);
+  const f={...context.interaction,Element,clock,document,SC,page,opener,vv,window,
+    prop:key=>SC.style.getPropertyValue(key),keyboard:()=>SC.classList.contains('keyboard-open'),
+    resize(values={}){if(vv)Object.assign(vv,values);(vv||window).dispatch('resize');clock.frame()},
+    form({tag='input',type='text',container='sheet-body',on=true}={}){
+      const wrapper=new Element('div',`shw${on?' on':''}`),panel=new Element('div','shp'),form=new Element('form','sheet-form'),body=new Element('div',container),input=new Element(tag);
+      input.type=type;input.value='原始输入 <&> 123';input.selectionStart=2;input.selectionEnd=7;input.rect={top:620,bottom:660};body.rect={top:100,bottom:760};
+      SC.append(wrapper);wrapper.append(panel);panel.append(form);form.append(body);body.append(input);input.focus();return {wrapper,panel,form,body,input};
+    }};
+  return f;
+}
+const transitionListeners=node=>node.listeners.get('transitionend')?.size||0;
+
+test('viewport writes rounded visual height and offsetTop to the screen',()=>{
+  const f=interactionFixture({height:799.6,offsetTop:24.6});
+  assert.equal(f.prop('--viewport-height'),'800px');assert.equal(f.prop('--viewport-top'),'25px');assert.equal(f.keyboard(),false);
+  f.resize({height:760.2,offsetTop:36.4});assert.equal(f.prop('--viewport-height'),'760px');assert.equal(f.prop('--viewport-top'),'36px');assert.equal(f.keyboard(),false);
+});
+
+test('viewport keyboard opens only above 120px with text focus and closes on resize or blur',()=>{
+  const f=interactionFixture(),{input}=f.form();
+  f.resize({height:680});assert.equal(f.keyboard(),false,'exactly 120px is not an open keyboard');
+  f.resize({height:679});assert.equal(f.keyboard(),true);assert.equal(f.document.activeElement,input);
+  f.resize({height:800});assert.equal(f.keyboard(),false);
+  f.resize({height:500});assert.equal(f.keyboard(),true);input.blur();f.document.dispatch('focusout');f.clock.frame();assert.equal(f.keyboard(),false);
+  assert.equal(f.prop('--viewport-height'),'500px','visual viewport remains authoritative after blur');
+});
+
+test('viewport recognizes textarea and editable content but excludes non-text and outside focus',()=>{
+  for(const tag of ['textarea','div']){const f=interactionFixture(),{input}=f.form({tag});input.isContentEditable=tag==='div';f.resize({height:500});assert.equal(f.keyboard(),true,tag)}
+  for(const type of ['checkbox','radio','button','submit','reset','file','range','color','hidden']){const f=interactionFixture();f.form({type});f.resize({height:500});assert.equal(f.keyboard(),false,type)}
+  const f=interactionFixture(),outside=new f.Element('input');outside.type='text';f.document.body.append(outside);outside.focus();f.resize({height:500});assert.equal(f.keyboard(),false);
+});
+
+test('viewport without visualViewport falls back to window geometry and resize baseline',()=>{
+  const f=interactionFixture({viewport:false});assert.equal(f.prop('--viewport-height'),'800px');assert.equal(f.prop('--viewport-top'),'0px');
+  f.form();f.window.innerHeight=500;f.resize();assert.equal(f.keyboard(),true);assert.equal(f.prop('--viewport-height'),'500px');
+  f.window.innerHeight=800;f.resize();assert.equal(f.keyboard(),false);
+});
+
+test('viewport merges double resize, scroll and focus notifications into one animation frame',()=>{
+  const f=interactionFixture();f.form();const writes=f.SC.style.writes.length;
+  f.vv.height=600;f.vv.dispatch('resize');f.vv.height=500;f.vv.offsetTop=20;f.vv.dispatch('resize');f.vv.dispatch('scroll');f.window.dispatch('resize');f.document.dispatch('focusin');f.document.dispatch('focusout');
+  assert.equal(f.clock.frames.size,1);assert.equal(f.SC.style.writes.length,writes);
+  f.clock.frame();assert.equal(f.SC.style.writes.length,writes+2);assert.equal(f.clock.frames.size,0);assert.equal(f.prop('--viewport-height'),'500px');assert.equal(f.prop('--viewport-top'),'20px');
+  f.vv.dispatch('resize');assert.equal(f.clock.frames.size,1,'the next batch is not lost');f.clock.frame();
+});
+
+test('viewport reveals focused content by nearest local scroll without altering input or form',()=>{
+  const f=interactionFixture(),{input,body,form,panel}=f.form();let value=input.value,writes=0;
+  Object.defineProperty(input,'value',{get:()=>value,set:next=>{writes++;value=next}});
+  const before={value:input.value,start:input.selectionStart,end:input.selectionEnd,attrs:{...input.attrs},formAttrs:{...form.attrs}};
+  f.resize({height:500,offsetTop:20});assert.equal(body.scrollTop,152,'660 - (20 + 500 - 12)');
+  assert.equal(form.scrollTop,0);assert.equal(panel.scrollTop,0);assert.equal(f.SC.scrollTop,0);assert.equal(f.page.scrollTop,0);
+  assert.deepEqual({value:input.value,start:input.selectionStart,end:input.selectionEnd,attrs:{...input.attrs},formAttrs:{...form.attrs}},before);assert.equal(writes,0);assert.equal(form.style.writes.length,0);
+  f.resize();assert.equal(body.scrollTop,152,'already visible content does not keep scrolling');
+});
+
+test('viewport scrolls upward locally when focus is above the content safe inset',()=>{
+  const f=interactionFixture(),{input,body,form}=f.form();body.scrollTop=100;input.rect={top:160,bottom:190};
+  f.resize({height:500});assert.equal(body.scrollTop,48);assert.equal(form.scrollTop,0);assert.equal(input.getBoundingClientRect().top,112);
+});
+
+test('viewport supports existing workflow and content scroll containers without page scrolling',()=>{
+  for(const container of ['workflow-body','nh-scroll','task-content','fkl','bd']){const f=interactionFixture(),{body,form}=f.form({container});f.resize({height:500});assert.equal(body.scrollTop,172,container);assert.equal(form.scrollTop,0);assert.equal(f.page.scrollTop,0)}
+});
+
+test('viewport ignores pinch zoom rather than misclassifying or moving keyboard layout',()=>{
+  const f=interactionFixture(),{body}=f.form(),writes=f.SC.style.writes.length;
+  f.resize({height:300,offsetTop:80,scale:2});assert.equal(f.keyboard(),false);assert.equal(f.prop('--viewport-height'),'800px');assert.equal(f.prop('--viewport-top'),'0px');assert.equal(body.scrollTop,0);assert.equal(f.SC.style.writes.length,writes);
+  f.resize({height:500,offsetTop:0,scale:1});assert.equal(f.keyboard(),true);
+  f.resize({height:800,scale:1.5});assert.equal(f.keyboard(),true,'zoom must not toggle an existing keyboard state');assert.equal(f.prop('--viewport-height'),'500px');
+});
+
+test('viewport leaves unrevealed sheets and entering pages unscrolled',()=>{
+  const f=interactionFixture(),{wrapper,body}=f.form({on:false});f.resize({height:500});assert.equal(f.keyboard(),true);assert.equal(body.scrollTop,0);
+  wrapper.classList.add('on');f.resize();assert.equal(body.scrollTop,172);
+  const g=interactionFixture();g.page.classList.add('in');const box=new g.Element('div','bd'),input=new g.Element('textarea');g.page.append(box);box.append(input);input.rect={top:620,bottom:660};input.focus();g.resize({height:500});assert.equal(box.scrollTop,0);
+});
+
+test('viewport safely handles focus without an eligible local scroll container',()=>{
+  const f=interactionFixture(),input=new f.Element('textarea');f.SC.append(input);input.focus();f.resize({height:500});assert.equal(f.keyboard(),true);assert.equal(f.SC.scrollTop,0);assert.equal(input.value,undefined);
+});
+
+test('sheet reveal waits for two real frame boundaries and locks the background',()=>{
+  const f=interactionFixture();f.opener.focus();const s=f.sheet('<p>内容</p>');
+  assert.equal(s.returnFocus,f.opener);assert.equal(s.isConnected,true);assert.equal(s.classList.contains('on'),false);assert.equal(f.SC.classList.contains('lk'),true);assert.equal(f.page.inert,true);assert.equal(s.inert,false);
+  f.clock.frame();assert.equal(s.classList.contains('on'),false);f.clock.frame();assert.equal(s.classList.contains('on'),true);assert.equal(f.clock.frames.size,0);
+});
+
+test('sheet removed between reveal frames cannot regain its on class',()=>{
+  const f=interactionFixture(),s=f.sheet('内容');f.clock.frame();s.remove();f.clock.frame();assert.equal(s.isConnected,false);assert.equal(s.classList.contains('on'),false);
+});
+
+test('sheet rapid opening then closing never revives in delayed reveal frames',()=>{
+  for(const firstFrame of [false,true]){const f=interactionFixture(),s=f.sheet('内容');if(firstFrame)f.clock.frame();f.shut(s);
+    assert.equal(s.classList.contains('off'),true);assert.equal(s.classList.contains('on'),false);assert.equal(s.isConnected,true);assert.equal(f.SC.classList.contains('lk'),false);assert.equal(f.page.inert,false);
+    f.clock.frame();f.clock.frame();assert.equal(s.classList.contains('on'),false);f.clock.tick(250);assert.equal(s.isConnected,false);assert.equal(s.removeCount,1);
+  }
+});
+
+test('sheet shut is idempotent with one transition waiter, removal and focus restoration',()=>{
+  const f=interactionFixture();f.opener.focus();const s=f.sheet('内容'),panel=s.querySelector('.shp');f.clock.frame();f.clock.frame();f.shut(s);f.shut(s);f.shut(s);
+  assert.equal(transitionListeners(panel),1);assert.equal(f.clock.timers.size,1);panel.dispatch('transitionend',{propertyName:'transform'});
+  assert.equal(s.removeCount,1);assert.equal(f.opener.focusCalls.length,2);assert.equal(f.opener.focusCalls[1].preventScroll,true);assert.equal(transitionListeners(panel),0);assert.equal(f.clock.timers.size,0);
+  f.shut(s);f.clock.tick(1000);panel.dispatch('transitionend',{propertyName:'transform'});assert.equal(s.removeCount,1);assert.equal(f.opener.focusCalls.length,2);
+});
+
+test('sheet close blurs internal focus immediately and restores legal focus only after removal',()=>{
+  const f=interactionFixture();f.opener.focus();const s=f.sheet('<input type="text">'),input=s.querySelector('input');input.focus();f.shut(s);
+  assert.equal(input.blurCount,1);assert.equal(f.document.activeElement,f.document.body);assert.equal(f.page.inert,false);assert.equal(s.isConnected,true);assert.equal(f.opener.focusCalls.length,1);
+  s.querySelector('.shp').dispatch('transitionend',{propertyName:'transform'});assert.equal(s.isConnected,false);assert.equal(f.document.activeElement,f.opener);assert.equal(f.opener.focusCalls[1].preventScroll,true);
+});
+
+test('sheet close does not blur focus outside the dialog',()=>{
+  const f=interactionFixture(),s=f.sheet('内容');f.opener.focus();f.shut(s);assert.equal(f.opener.blurCount,0);assert.equal(f.document.activeElement,f.opener);f.clock.tick(250);assert.equal(s.removeCount,1);
+});
+
+test('sheet close refuses disconnected, inert and off return-focus targets',()=>{
+  for(const invalid of ['disconnected','inert','off']){const f=interactionFixture();f.opener.focus();const s=f.sheet('内容');f.shut(s);
+    if(invalid==='disconnected')f.opener.remove();else if(invalid==='inert')f.page.inert=true;else f.page.classList.add('off');
+    f.clock.tick(250);assert.equal(s.removeCount,1);assert.equal(f.opener.focusCalls.length,1,invalid);
+  }
+});
+
+test('sheet nested close keeps the underlying dialog locked and restores its now-legal focus',()=>{
+  const f=interactionFixture(),first=f.sheet('<button>继续</button>'),button=first.querySelector('button');f.clock.frame();f.clock.frame();button.focus();
+  const second=f.sheet('第二层');assert.equal(first.inert,true);f.shut(second);assert.equal(f.SC.classList.contains('lk'),true);assert.equal(f.page.inert,true);assert.equal(first.inert,false);
+  f.clock.tick(250);assert.equal(f.document.activeElement,button);assert.equal(first.isConnected,true);assert.equal(second.isConnected,false);
+});
+
+test('sheet ignores nested, unrelated out-element, wrapper and non-transform transition events',()=>{
+  const f=interactionFixture(),s=f.sheet('<div class="nested"></div>'),panel=s.querySelector('.shp'),nested=s.querySelector('.nested'),out=new f.Element('section','pg out');f.SC.append(out);f.shut(s);
+  nested.dispatch('transitionend',{propertyName:'transform'});out.dispatch('transitionend',{propertyName:'transform'});s.dispatch('transitionend',{propertyName:'transform'});panel.dispatch('transitionend',{propertyName:'opacity'});
+  assert.equal(s.isConnected,true);assert.equal(s.removeCount,0);assert.equal(transitionListeners(panel),1);
+  panel.dispatch('transitionend',{propertyName:'transform'});assert.equal(s.isConnected,false);assert.equal(s.removeCount,1);assert.equal(transitionListeners(panel),0);assert.equal(f.clock.timers.size,0);
+});
+
+test('afterTransition fallback uses computed transform duration and delay plus exactly 50ms',()=>{
+  const f=interactionFixture(),s=f.sheet('内容'),panel=s.querySelector('.shp');panel.computed={transitionProperty:'opacity, transform',transitionDuration:'9s, 200ms',transitionDelay:'0s, 0.025s'};f.shut(s);
+  f.clock.tick(274);assert.equal(s.isConnected,true);f.clock.tick(1);assert.equal(s.isConnected,false);assert.equal(s.removeCount,1);assert.equal(transitionListeners(panel),0);assert.equal(f.clock.timers.size,0);
+});
+
+test('afterTransition repeats computed timing lists and accepts all without waiting for other properties',()=>{
+  const f=interactionFixture(),panel=new f.Element(),cases=[
+    [{transitionProperty:'opacity, transform',transitionDuration:'0.1s',transitionDelay:'20ms, -30ms'},120],
+    [{transitionProperty:'all',transitionDuration:'150ms',transitionDelay:'0.02s'},220],
+    [{transitionProperty:'opacity, transform',transitionDuration:'8s, 0.2s',transitionDelay:'0.01s'},260]
+  ];
+  for(const [style,timeout] of cases){panel.computed=style;let calls=0;f.afterTransition(panel,'transform',()=>calls++);f.clock.tick(timeout-1);assert.equal(calls,0);f.clock.tick(1);assert.equal(calls,1);assert.equal(transitionListeners(panel),0)}
+});
+
+test('afterTransition reduced-motion zero duration and absent transform finish on the next timer turn',()=>{
+  for(const transitionProperty of ['transform','none','opacity']){const f=interactionFixture(),s=f.sheet('内容'),panel=s.querySelector('.shp');panel.computed={transitionProperty,transitionDuration:transitionProperty==='opacity'?'3s':'0s',transitionDelay:'0s'};f.shut(s);
+    assert.equal(s.isConnected,true,'zero-motion completion is scheduled, not synchronous');assert.equal(f.clock.timers.size,1);f.clock.tick(0);assert.equal(s.isConnected,false);assert.equal(s.removeCount,1);assert.equal(transitionListeners(panel),0);assert.equal(f.clock.timers.size,0);
+  }
+});
+
+test('afterTransition transform event finishes once and cancels the computed fallback',()=>{
+  const f=interactionFixture(),panel=new f.Element();let calls=0;f.afterTransition(panel,'transform',()=>calls++);
+  panel.dispatch('transitionend',{propertyName:'transform'});panel.dispatch('transitionend',{propertyName:'transform'});f.clock.tick(1000);
+  assert.equal(calls,1);assert.equal(transitionListeners(panel),0);assert.equal(f.clock.timers.size,0);
+});
+
+test('alertx uses the same delayed reveal, lock, blur and transform close lifecycle',()=>{
+  const f=interactionFixture();f.opener.focus();let accepted=0;const s=f.alertx('标题 <&>','内容', [['确定',()=>accepted++]]),panel=s.querySelector('.am'),button=s.querySelector('button');
+  assert.equal(s.returnFocus,f.opener);assert.equal(s.classList.contains('on'),false);assert.equal(f.page.inert,true);assert.ok(s.textContent.includes('标题 <&>'));
+  f.clock.frame();assert.equal(s.classList.contains('on'),false);f.clock.frame();assert.equal(s.classList.contains('on'),true);button.focus();button.onclick();
+  assert.equal(accepted,1);assert.equal(button.blurCount,1);assert.equal(s.classList.contains('off'),true);assert.equal(f.page.inert,false);panel.dispatch('transitionend',{propertyName:'transform'});
+  assert.equal(s.removeCount,1);assert.equal(f.document.activeElement,f.opener);assert.equal(f.clock.timers.size,0);
+});
+
+test('alertx closed before either reveal frame cannot be resurrected',()=>{
+  const f=interactionFixture(),s=f.alertx('标题','内容',[['关闭']]);f.shut(s);f.clock.frame();f.clock.frame();assert.equal(s.classList.contains('on'),false);assert.equal(s.classList.contains('off'),true);f.clock.tick(250);assert.equal(s.isConnected,false);assert.equal(s.removeCount,1);
 });
