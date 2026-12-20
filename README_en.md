@@ -62,6 +62,7 @@ A QPKG that backs up iPhones and iPads to a QNAP NAS. After installation, open t
     <td align="center"><img src="screenshots/PC6.png" width="320"></td>
   </tr>
 </table>
+
 ## Installation
 
 1. Download the latest `.qpkg` file from [Releases](https://github.com/iranee/qnap-iphone-backup/releases).
