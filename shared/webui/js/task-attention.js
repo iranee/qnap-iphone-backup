@@ -1,6 +1,6 @@
-import { t } from './i18n.js?v=1.1.0-20261219-native-1';
-import {active,escapeHTML as esc,icon} from './ui.js?v=1.1.0-20261219-native-1';
-import {phonePhaseComplete,backupIsLocalCleanup} from './backup-handoff.js?v=1.1.0-20261219-native-1';
+import { t } from './i18n.js?v=1.2.0-20261220-native-1';
+import {active,escapeHTML as esc,icon} from './ui.js?v=1.2.0-20261220-native-1';
+import {phonePhaseComplete,backupIsLocalCleanup} from './backup-handoff.js?v=1.2.0-20261220-native-1';
 
 // Phone UI is distinct from workflow progress. A dismissed prompt is not an
 // approval, and routine startup events must not hide an outstanding prompt.

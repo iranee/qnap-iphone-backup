@@ -1,11 +1,11 @@
-import {backupConnectionNoticeHTML,renderWirelessDiagnostics,backupFailureOrigin,backupIsLocalCleanup} from './backup-handoff.js?v=1.1.0-20261219-native-1';
-import { serverMessage } from './server-message.js?v=1.1.0-20261219-native-1';
-import { getLocale, ht, t } from './i18n.js?v=1.1.0-20261219-native-1';
-import {escapeHTML as esc,bytes,kindLabel,stateLabel,active,icon} from './ui.js?v=1.1.0-20261219-native-1';
-import {taskStateLabel,taskKindLabel} from './prepared-view.js?v=1.1.0-20261219-native-1';
-import {copyPreparationTask,canCancelTask,nextIncrementalPreparation} from './backup-model.js?v=1.1.0-20261219-native-1';
-import {deviceAttention,deviceAttentionHTML} from './task-attention.js?v=1.1.0-20261219-native-1';
-import {isMigrationPackageImport} from './task-history.js?v=1.1.0-20261219-native-1';
+import {backupConnectionNoticeHTML,renderWirelessDiagnostics,backupFailureOrigin,backupIsLocalCleanup} from './backup-handoff.js?v=1.2.0-20261220-native-1';
+import { serverMessage } from './server-message.js?v=1.2.0-20261220-native-1';
+import { getLocale, ht, t } from './i18n.js?v=1.2.0-20261220-native-1';
+import {escapeHTML as esc,bytes,kindLabel,stateLabel,active,icon} from './ui.js?v=1.2.0-20261220-native-1';
+import {taskStateLabel,taskKindLabel} from './prepared-view.js?v=1.2.0-20261220-native-1';
+import {copyPreparationTask,canCancelTask,nextIncrementalPreparation} from './backup-model.js?v=1.2.0-20261220-native-1';
+import {deviceAttention,deviceAttentionHTML} from './task-attention.js?v=1.2.0-20261220-native-1';
+import {isMigrationPackageImport} from './task-history.js?v=1.2.0-20261220-native-1';
 
 const names={maintaining:t("回收旧数据与检查仓库"),queued:t("等待执行"),indexing:t("分析备份内容"),preflight:t("检查身份、设备与目录"),preparing:t("准备独立工作区"),extracting:t("读取并校验历史版本"),checking:t("再次核对目标条件"),connecting:t("启动设备服务与协议"),transferring:t("传输手机数据"),restoring:t("写入并应用还原数据"),verifying:t("校验备份完成标记"),archiving:t("保存并校验备份"),exporting:t("生成标准备份文件"),finalizing:t("等待设备完成与结果确认"),complete:t("完成"),engine:t("设备引擎执行（旧记录）")};
 const plans={otherinspect:['preflight','indexing','complete'],maintenance:['preflight','maintaining','complete'],appscan:['preflight','indexing','complete'],inspect:['preflight','extracting','indexing','complete'],backup:['preflight','connecting','snapshot_preparing','transferring','verifying','archiving','complete'],restore:['preflight','extracting','checking','connecting','restoring','finalizing','complete'],export:['preflight','extracting','exporting','complete']};

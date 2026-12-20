@@ -1,5 +1,5 @@
-import { t } from './i18n.js?v=1.1.0-20261219-native-1';
-import {bytes as formatBytes,date as formatDate,active} from './ui.js?v=1.1.0-20261219-native-1';
+import { t } from './i18n.js?v=1.2.0-20261220-native-1';
+import {bytes as formatBytes,date as formatDate,active} from './ui.js?v=1.2.0-20261220-native-1';
 
 // These values describe one saved NAS backup, never the live phone or the
 // source/size of an unrelated operation targeting this physical device.

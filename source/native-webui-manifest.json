@@ -1,7 +1,7 @@
 {
   "format": "qnap-external-webui-v2",
-  "package_version": "1.1.0",
-  "asset_version": "1.1.0-20261219-native-1",
+  "package_version": "1.2.0",
+  "asset_version": "1.2.0-20261220-native-1",
   "application_license": "AGPL-3.0-only. The web interface is part of the iPhone Backup application and is released under the same licence as the backend; see LICENSE and NOTICE in the repository root. Third-party components keep their own licences, listed in third-party-notices.txt and shared/licenses.",
   "modifications": [
     "external Go backend adapter and session/CSRF handling",
@@ -30,12 +30,12 @@
   "bidirectional_copy_verified": true,
   "files": {
     "app-version.json": {
-      "sha256": "0b561fd56d375b2c3cce7b5ce73605d405291ce2cbb1ac016945384fc5ea68e5",
+      "sha256": "0374846f99f518617dc7e9c3e0ed5f7267a0cdb0eb112697a3afd554510b398f",
       "bytes": 20
     },
     "css/app.css": {
-      "sha256": "254dd76a5b6d1e3be1725d9df23281be6b28fe65180af5af266f4e78cfc9c785",
-      "bytes": 64411
+      "sha256": "349d1b378ec55211a3b94586d4b3ca42a34d75f7e6a3660f08a5be0afabd595c",
+      "bytes": 64953
     },
     "css/device-screen.css": {
       "sha256": "fbc8099e5dd013d05f8afe6b7fd00fe8f787689839e2b871438db1ab55e57a5b",
@@ -62,8 +62,8 @@
       "bytes": 7726
     },
     "css/theme.css": {
-      "sha256": "f85a3f7f0a205127437609a9fade39f98ae1e73c5df626781ee5da850c1cf9c9",
-      "bytes": 3192
+      "sha256": "229a83ab1ecaf2d19743254b0646debe6c833e2c4b83d62924625330a12d52bf",
+      "bytes": 3217
     },
     "css/workflow.css": {
       "sha256": "1583123c3965ef772f1d6e604d07221b47380eaddacd0c552882db71734420b4",
@@ -158,31 +158,31 @@
       "bytes": 13510
     },
     "js/api.js": {
-      "sha256": "a71965f5ee364d721cd954987a4cee5b288bd93064465908f56ec3481fbe92e1",
+      "sha256": "9865d117b0544c1a735864ded1e7ec1a9bd64e7339d573c4ef83fd101494b8ff",
       "bytes": 808
     },
     "js/app-search.js": {
-      "sha256": "08175f2e25d8d130edf460057eb2939e923fbc2dc12bc243724fe3f872d62f26",
+      "sha256": "ee34d0c76eaf6fc231f63a9755797de0a5d20e79b9c9f3c7bd98df0b267b0853",
       "bytes": 6451
     },
     "js/app-update.js": {
-      "sha256": "307a2e2d81eac4387e5259239a8deb0975ce52047bfc8a9b2540f681cc06bcb6",
-      "bytes": 8775
+      "sha256": "fd248ce8c683f928c249fca44f50cd11dbb00919fda41eec02904893d57f6b83",
+      "bytes": 9642
     },
     "js/app.js": {
-      "sha256": "2eb6e9a4da8ed9f58908f15bbda0b28afe56e74932d95cfa10c205698eb9d349",
-      "bytes": 77847
+      "sha256": "b1c7760b843209abbed35a847da78a18fdc97bc16ac19aa4afd20f482e7e5edf",
+      "bytes": 82759
     },
     "js/backend-messages.js": {
       "sha256": "19cde62382c44e00a4b60baf1dde3193401a69089823b7a525718c6c25abf763",
       "bytes": 152995
     },
     "js/backup-handoff.js": {
-      "sha256": "a2cfa095ddefb96186a9caf5834f694494ca5aa1dd37bf3bb10a3579c3faafe7",
+      "sha256": "2a04e29283923a0474aa83eec7c13aa082436f2b77cfdb7d93a53c27e949a59d",
       "bytes": 9808
     },
     "js/backup-model.js": {
-      "sha256": "cc0a15e9db8870952aa9dfd53780b57c169f85f846da6502e9e56908923e5c99",
+      "sha256": "81a1e6287d40d5c793dcafbb6cc80ccb6992d502ba07ca90d2957f5e09ef422f",
       "bytes": 10587
     },
     "js/catalog-content.js": {
@@ -198,8 +198,8 @@
       "bytes": 66774
     },
     "js/catalog-next.js": {
-      "sha256": "34adcd5f1bf4efff8ca81149b0ca0a84ac4f30902804bf8a2aaf8a3c21aa728a",
-      "bytes": 54006
+      "sha256": "352b77754f99d5dc8dcfaad466031f53822761635354608ccb3fa0cfa6389a87",
+      "bytes": 54255
     },
     "js/catalog-task.js": {
       "sha256": "2413b106448002c71f2f58b39535d4b993b3792e8ae7cf5ca58a63f5bd10e224",
@@ -210,11 +210,11 @@
       "bytes": 8935
     },
     "js/connections.js": {
-      "sha256": "db1dd375d4db00cf3415a3246df12dc484f7508c0bbd26800210e282968d938c",
+      "sha256": "b21a96ab88621ccc2f7183a357b294053bf92fefe921e48cb0037f4d534b427d",
       "bytes": 16922
     },
     "js/content-binary.js": {
-      "sha256": "ffab4b36a9bb205d90dabf6e1459ad982a2f74aeac16dd010321a4da5ca91ac1",
+      "sha256": "a05632be5d413d81d324765588ebc40ecfa4ddc581303bf3ed1c844f7b731757",
       "bytes": 2463
     },
     "js/content-requests.js": {
@@ -234,15 +234,15 @@
       "bytes": 8885
     },
     "js/device-models.js": {
-      "sha256": "433f32c5677e000b30fccc88ea44edc5865f316a8322d2f5d816afaddbefa183",
+      "sha256": "fe4535332ca5d0f20653887e945cc0a557238cfdf1318fe2e33d1b69540be0a6",
       "bytes": 1488
     },
     "js/device-presentation.js": {
-      "sha256": "c70ae3fe61765b7ea2242340a2149ebede6981fd96ccffd1fb41dff1f4a4df05",
+      "sha256": "eacecd79cc54f90baac7a9b133ee377f2a68fd6d56ab457793e5eda044dcdfc9",
       "bytes": 8858
     },
     "js/diagnostics-view.js": {
-      "sha256": "b4fd2bbdf036e87454b614692c2db186c24aa8e79b7f0a19f9535e0211289385",
+      "sha256": "5354a86cd1da438c0758a39981c7150835a9024f0e459f42642e8af01ece7cd1",
       "bytes": 41308
     },
     "js/edge-back.js": {
@@ -250,7 +250,7 @@
       "bytes": 2445
     },
     "js/encryption-view.js": {
-      "sha256": "b93b7d9b73fc0552f93fd703e6bad4a205cba29a8e7aa7b1c6af35a15e783884",
+      "sha256": "b0f3800ea686133daeeecbe798014d68b726c3071fb8d21f5d882f992ee7838e",
       "bytes": 17470
     },
     "js/focus.js": {
@@ -258,15 +258,15 @@
       "bytes": 866
     },
     "js/history.js": {
-      "sha256": "a91aa40d8713b88430ceb4b626a3435da7da7abaae0b409b6279db55a229a4f1",
+      "sha256": "efcca7b366364acee1a15eb8dc5262d3af3a4eb3f514223c2adf982f08a445bb",
       "bytes": 86038
     },
     "js/home-screen-preview.js": {
-      "sha256": "3c4bb37f9d71c67ee700949ce1f651ff7f1645d672417c7ba89ad0f1cbde4970",
+      "sha256": "ff48b88a9e64687d9d7c9f14a1b49b9053961bf4fb149ab1a1bd196041456ded",
       "bytes": 3711
     },
     "js/i18n.js": {
-      "sha256": "9ab4dc7b545d00c65385e4bb66299354c2f14e5df04ad67f9885fcbe6d0e1b22",
+      "sha256": "2bc8740e4b35f93f18fef2cb23267b2d47a8e3397ebef2f2c042b36875b17eba",
       "bytes": 5888
     },
     "js/identity-error.js": {
@@ -278,7 +278,7 @@
       "bytes": 4859
     },
     "js/live-native-media.js": {
-      "sha256": "86dbc55cd02ec966bec6355a7be3c84f232b1af17c6c66b489fbad45ba05fcfe",
+      "sha256": "aad6a1aa8fcab52ece98e90c4a1882c154b7033a77d9a5926842cd57440f059d",
       "bytes": 7826
     },
     "js/login.js": {
@@ -286,11 +286,11 @@
       "bytes": 1606
     },
     "js/media-viewer.js": {
-      "sha256": "e1de519e05e6d41aca49bb0abf5148567d2d418492df862d14015fd207d1f426",
+      "sha256": "60c9f195e5f7b9fa96d306f02e40eee36ad1fa4c56c0fbe9f44f663b893d2d87",
       "bytes": 15313
     },
     "js/more.js": {
-      "sha256": "02c03021f2d794a4739dd2b92e75aae77104085382deca6cbb1f6eaa4ab92175",
+      "sha256": "03276be62df1fc4fd82001502943ba2ba01c02d42c5d666e44e231af67393842",
       "bytes": 146350
     },
     "js/native-api.js": {
@@ -302,15 +302,15 @@
       "bytes": 3460
     },
     "js/native-image.js": {
-      "sha256": "3378707edd3dfdfcc81da5a0f89e514b13486b1d4c3db9f2004bb4bacfdaa747",
+      "sha256": "d52d66e0ed2240672a039361e709bb906d7c01542dc52bb1a301f33a8c96b1d1",
       "bytes": 2792
     },
     "js/native-operations.js": {
-      "sha256": "f7edeb6fa17c7f4344a2f431a2c02432ec4e4bef3898579861fb3f5adc1f11b1",
+      "sha256": "c5612eab4a04a31dce1fa909b42b82b90c347f6aabde64b859035c580962491a",
       "bytes": 14908
     },
     "js/native-platform.js": {
-      "sha256": "1b345571dad6dde1e7005832d126355a21962a541e4131457eb20388c1b882f5",
+      "sha256": "a73d858a4106ebb1996fcf192f9f4cac6ee463c6d9608efc9564d6e2e6085b2a",
       "bytes": 81741
     },
     "js/notifications-view.js": {
@@ -330,15 +330,15 @@
       "bytes": 44125
     },
     "js/post-restore.js": {
-      "sha256": "01075bf11f7ad38ff5b94a108acabe27624d0fc041210a379655e15c0e7c3c24",
+      "sha256": "9a80c2cb1211ff5467e5cfd821bd30adee5d2aef41d266db0b0f5b469f6c891f",
       "bytes": 2716
     },
     "js/prepared-view.js": {
-      "sha256": "e8d141373df853f86293c1b9475534502986e0f21fcc3d55f20781210f4e6725",
+      "sha256": "79b097e92ffb1ab723ea828eae7a161ce9cdf74a21ea270c96279f2a0458c343",
       "bytes": 4022
     },
     "js/preview-cache.js": {
-      "sha256": "1174167699f54c878672a4a61d01fd9e84628d62c4f3fe0af1ad7e7288680029",
+      "sha256": "cb23782c305ed6f8d52c6fcaf282ae9725479ebfe911032fe08cf27af9ed41e3",
       "bytes": 5326
     },
     "js/qrcode.js": {
@@ -346,31 +346,31 @@
       "bytes": 14240
     },
     "js/restore-start.js": {
-      "sha256": "b4244406314b472c23bf3cdc600e89ff82c5f5dc8fe771afb70eb3e9b2cadee2",
+      "sha256": "6e08e0aa8f0c6eb19656e615b83450511e0b7a5d887934055e6ff091c385b6f5",
       "bytes": 4913
     },
     "js/server-message.js": {
-      "sha256": "2032c8dc2998ec3686f950a29253b7a182733d1fc25899f049584494d228a5a4",
+      "sha256": "0570ad7c8fc5e1f5107ea7c74b2388687e1102398e11cbfea053357662a3f830",
       "bytes": 1081
     },
     "js/settings-view.js": {
-      "sha256": "c3eea49e2f7bc78ea8fb5f0b6c57bb27a1b16e97236e812ee41cd640a744b88c",
+      "sha256": "08fa3a37d6f16675343c1a86a2325bcc3df2b8d95a2173bb35f27a2f199e201b",
       "bytes": 6003
     },
     "js/storage-location.js": {
-      "sha256": "65155048dfda4efc15f85610b686c33fe527769bfa9bc20c929939298a654630",
+      "sha256": "9ec7eeaae1ded69193da87eebc1b6aeadbe588bfd72107a1c633f2e528d44618",
       "bytes": 806
     },
     "js/task-attention.js": {
-      "sha256": "7e4537beb08e42c7db1e2f815b676fe21106e85eb4278bc6eafe3736dd93c4dd",
+      "sha256": "38cfb53a129d2f2ca10d2c749db2ee3a1035b13f35694a6432485a51d9f9db82",
       "bytes": 4437
     },
     "js/task-history.js": {
-      "sha256": "5dae7d001acefa231dfed4ae52f0f749feb3123b7135b0535899cea861192bd2",
+      "sha256": "4deb90e758746ad3e7ef6874f76d35f9556f2d64b0b5a678a10b17c63d454a66",
       "bytes": 2793
     },
     "js/task-view.js": {
-      "sha256": "d246437bc35275ec013b3d95a4ed3e84e80cd30d92415937a818987190967c4a",
+      "sha256": "b4f67deacc471e83b5521e125ff33ccd7edf6714aed5a52e962b5a23f2cad442",
       "bytes": 74164
     },
     "js/theme-bootstrap.js": {
@@ -382,7 +382,7 @@
       "bytes": 2353
     },
     "js/ui.js": {
-      "sha256": "5fda2a05ec6e952bf2dbc51d863eae9efff633ca1d56aed22c8e15d000cc6bd3",
+      "sha256": "94eed7f1dd83df340f287cdc04b566352a5b62610512a1b849cb7fbeba8eb1e4",
       "bytes": 15605
     },
     "js/vendor/libheif-1.23.5/libheif-bundle.js": {
@@ -482,28 +482,28 @@
       "bytes": 48037
     },
     "js/workflow.js": {
-      "sha256": "ea40ccddd19ac2b33836b0453d5a8baf797eb4a58d8fbc1ce821970f11353337",
+      "sha256": "88e12838fe71d470f75ff5b768d2f59921cfc6fad7a9072ea097b10e3782dc46",
       "bytes": 33803
     },
     "login.html": {
-      "sha256": "bb54a6502a68764e9afd2d4f91041225ae1286e8d2624215d4b755552f0fa363",
-      "bytes": 5909
+      "sha256": "49bc27d3f650bbde227164a49daae4b80f087cbb2c131ea3f57934252e59c1df",
+      "bytes": 5991
     },
     "manifest.webmanifest": {
       "sha256": "968eb7e48aee441b0e014d6060a46142cd765186e7364d04e63e840d1e097517",
       "bytes": 625
     },
     "next.html": {
-      "sha256": "bde0f6d87b70da78ee2575beea7e54ea46e1c29de0b1552dc803887b962f8b4f",
-      "bytes": 1755
+      "sha256": "4c615a9a66616659f17ab6c143d33a5da59a95c480a94d92bdc6c6f6404990a9",
+      "bytes": 1835
     },
     "notifications.html": {
-      "sha256": "a0153372553f590691dd43277e826321dff44aa303e2c6841c76b1bc13edc48d",
-      "bytes": 8859
+      "sha256": "e6b89066d9f3c9d708c3934ffc40709ee2ae08e9f99695bac9bbfeb55146ea8a",
+      "bytes": 8939
     },
     "onboarding.html": {
-      "sha256": "ab822025a4090d4c4ad4ac9be024f9c1549456a7fe85dead5d70024fe4c9146b",
-      "bytes": 9814
+      "sha256": "b41a02688ba55d85a173e7f173a0fe9506851a5ea36828a19c1568c8198b8c48",
+      "bytes": 9896
     },
     "third-party-notices.txt": {
       "sha256": "dbfdf8f6840508a9ea694af068f285108bdef210b687583fab5a6d0e2caa303f",
@@ -514,8 +514,8 @@
       "bytes": 149242
     },
     "css/about.css": {
-      "sha256": "9320b674cce098e94322d1815dd7a7a810d252923a69f80a11e65b5ee32080d3",
-      "bytes": 1277
+      "sha256": "83da80ccda70ad5db5477f4ea29f606ca7cbf9cf64decc8d4fd318f8c9a8ac52",
+      "bytes": 2583
     },
     "js/about.en.md": {
       "sha256": "39e9b8238ae8e11392d46ac5696bfee0807062b7e12a73377d5d647ff5b8590c",
@@ -528,6 +528,10 @@
     "js/markdown.js": {
       "sha256": "fdeb3fa383fec7ff5a6401bdb91c00ef0ba11a87d47eb4db96ca09919ed4e647",
       "bytes": 2819
+    },
+    "js/manual.md": {
+      "sha256": "2b7def432cf38744f1ad462758b39a75dee7164107fbf9aba763dc35f2689151",
+      "bytes": 9377
     }
   },
   "webui_version": "1.01"

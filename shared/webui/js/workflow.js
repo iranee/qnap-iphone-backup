@@ -1,10 +1,10 @@
-import {active} from './ui.js?v=1.1.0-20261219-native-1';
-import {canCancelTask} from './backup-model.js?v=1.1.0-20261219-native-1';
-import {backupCancelWarning} from './backup-handoff.js?v=1.1.0-20261219-native-1';
-import {canPairNative,canRetryWireless,nativePairingPresentation,wifiPresentation} from './connections.js?v=1.1.0-20261219-native-1';
-import {isIdentityError} from './identity-error.js?v=1.1.0-20261219-native-1';
-import {policyProgressBrief} from './task-view.js?v=1.1.0-20261219-native-1';
-import {CONNECTION_MODES,connectionModeValue,connectionModeLabel} from './settings-view.js?v=1.1.0-20261219-native-1';
+import {active} from './ui.js?v=1.2.0-20261220-native-1';
+import {canCancelTask} from './backup-model.js?v=1.2.0-20261220-native-1';
+import {backupCancelWarning} from './backup-handoff.js?v=1.2.0-20261220-native-1';
+import {canPairNative,canRetryWireless,nativePairingPresentation,wifiPresentation} from './connections.js?v=1.2.0-20261220-native-1';
+import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
+import {policyProgressBrief} from './task-view.js?v=1.2.0-20261220-native-1';
+import {CONNECTION_MODES,connectionModeValue,connectionModeLabel} from './settings-view.js?v=1.2.0-20261220-native-1';
 
 // Renderers are read-only. Call refreshPolicy after loading settings/applying a
 // policy; use policyState().disabled for both keep and mode admission/rendering.

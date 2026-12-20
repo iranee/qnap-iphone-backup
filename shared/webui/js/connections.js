@@ -1,8 +1,8 @@
-import { serverMessage } from './server-message.js?v=1.1.0-20261219-native-1';
-import { ht, t } from './i18n.js?v=1.1.0-20261219-native-1';
+import { serverMessage } from './server-message.js?v=1.2.0-20261220-native-1';
+import { ht, t } from './i18n.js?v=1.2.0-20261220-native-1';
 // Candidate IDs are short-lived, user-bound opaque credentials, never UDIDs.
 // The server alone decides ownership and whether wireless preparation succeeded.
-import {escapeHTML as esc, icon} from './ui.js?v=1.1.0-20261219-native-1';
+import {escapeHTML as esc, icon} from './ui.js?v=1.2.0-20261220-native-1';
 
 // Remember only the chosen phone's display context. An offline snapshot is
 // never returned by current() and can never authorize a claim.

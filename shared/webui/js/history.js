@@ -1,8 +1,8 @@
-import {nativeCurrentFileURL,nativeHistoryFileURL,nativeCurrentFolderURL,nativeHistoryFolderURL,nativeHistoryMediaKind,readNativeHistoryMedia,nativeOperation} from './native-api.js?v=1.1.0-20261219-native-1';
-import {decodeNativeImage} from './native-image.js?v=1.1.0-20261219-native-1';
-import {createWorkQueue,createSelectionRequests} from './content-requests.js?v=1.1.0-20261219-native-1';
-import {isIdentityError} from './identity-error.js?v=1.1.0-20261219-native-1';
-import {iosAppIcon} from './ios-app-icons.js?v=1.1.0-20261219-native-1';
+import {nativeCurrentFileURL,nativeHistoryFileURL,nativeCurrentFolderURL,nativeHistoryFolderURL,nativeHistoryMediaKind,readNativeHistoryMedia,nativeOperation} from './native-api.js?v=1.2.0-20261220-native-1';
+import {decodeNativeImage} from './native-image.js?v=1.2.0-20261220-native-1';
+import {createWorkQueue,createSelectionRequests} from './content-requests.js?v=1.2.0-20261220-native-1';
+import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
+import {iosAppIcon} from './ios-app-icons.js?v=1.2.0-20261220-native-1';
 import {mediaViewer} from './media-viewer.js';
 
 // The host merges these entries into its central catalog; this module owns no locale state.

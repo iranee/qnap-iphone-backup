@@ -1,7 +1,7 @@
-import {isIdentityError} from './identity-error.js?v=1.1.0-20261219-native-1';
-import { ht, t } from './i18n.js?v=1.1.0-20261219-native-1';
-import { $, $$, active, escapeHTML as esc, icon, dialog, dialogError, showDialogError, closeDialog } from './ui.js?v=1.1.0-20261219-native-1';
-import { api, mutate } from './api.js?v=1.1.0-20261219-native-1';
+import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
+import { ht, t } from './i18n.js?v=1.2.0-20261220-native-1';
+import { $, $$, active, escapeHTML as esc, icon, dialog, dialogError, showDialogError, closeDialog } from './ui.js?v=1.2.0-20261220-native-1';
+import { api, mutate } from './api.js?v=1.2.0-20261220-native-1';
 
 const symbols = {
   close: '<path d="m6 6 12 12M18 6 6 18"/>',

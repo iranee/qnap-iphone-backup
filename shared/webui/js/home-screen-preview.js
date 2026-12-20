@@ -1,5 +1,5 @@
-import { readEncryptedAsset } from './content-binary.js?v=1.1.0-20261219-native-1';
-import { isIdentityError } from './identity-error.js?v=1.1.0-20261219-native-1';
+import { readEncryptedAsset } from './content-binary.js?v=1.2.0-20261220-native-1';
+import { isIdentityError } from './identity-error.js?v=1.2.0-20261220-native-1';
 
 const timeoutMs = 16000;
 const refreshMs = 30000;

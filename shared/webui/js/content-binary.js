@@ -1,6 +1,6 @@
-import { t } from './i18n.js?v=1.1.0-20261219-native-1';
-import {APIError} from './api.js?v=1.1.0-20261219-native-1';
-import {escapeHTML as esc} from './ui.js?v=1.1.0-20261219-native-1';
+import { t } from './i18n.js?v=1.2.0-20261220-native-1';
+import {APIError} from './api.js?v=1.2.0-20261220-native-1';
+import {escapeHTML as esc} from './ui.js?v=1.2.0-20261220-native-1';
 
 const binaryLimit = 128 * 1024 * 1024;
 

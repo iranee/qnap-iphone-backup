@@ -106,4 +106,4 @@ html[data-theme="dark"]{
   --theme-color-51:#ff9c91;
 }
 /* Pages that load only this sheet also give up double-tap zoom. */
-html{touch-action:manipulation}
+html{touch-action:manipulation;overscroll-behavior:none}

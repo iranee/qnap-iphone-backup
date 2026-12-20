@@ -1,8 +1,8 @@
-import { ht, t } from './i18n.js?v=1.1.0-20261219-native-1';
-import {deviceDisplayLabel,backupDisplayLabel} from './device-presentation.js?v=1.1.0-20261219-native-1';
-import {escapeHTML as esc, date, bytes, active, kindLabel} from './ui.js?v=1.1.0-20261219-native-1';
-import {deviceAttention} from './task-attention.js?v=1.1.0-20261219-native-1';
-import {isMigrationPackageImport} from './task-history.js?v=1.1.0-20261219-native-1';
+import { ht, t } from './i18n.js?v=1.2.0-20261220-native-1';
+import {deviceDisplayLabel,backupDisplayLabel} from './device-presentation.js?v=1.2.0-20261220-native-1';
+import {escapeHTML as esc, date, bytes, active, kindLabel} from './ui.js?v=1.2.0-20261220-native-1';
+import {deviceAttention} from './task-attention.js?v=1.2.0-20261220-native-1';
+import {isMigrationPackageImport} from './task-history.js?v=1.2.0-20261220-native-1';
 
 export function preparationControls(task, source, target={}) {
   if (!task?.awaitingStart || task.phase !== 'ready' || !active(task)) return '';
