@@ -1,5 +1,5 @@
-import {t} from './i18n.js?v=1.2.0-20261220-native-1';
-import {active,bytes,escapeHTML as esc,icon} from './ui.js?v=1.2.0-20261220-native-1';
+import {t} from './i18n.js?v=1.3.0-20261224-native-1';
+import {active,bytes,escapeHTML as esc,icon} from './ui.js?v=1.3.0-20261224-native-1';
 
 // The server confirms this boundary after the engine and local metadata checks.
 // A transport change, phase name or 100% counter is never sufficient evidence.
@@ -24,7 +24,7 @@ export function backupPhoneStatus(task){
   const title=task.transport==='usb'?t("手机部分已完成，可以断开 USB。"):t("手机部分已完成，无需继续保持连接。");
   const message=task.state==='succeeded'
    ?task.postProcessing||task.nextPreparation==='preparing'?t("备份已保存，正在完成后续工作。"):t("任务已完成")
-   :task.state==='cancelling'?t("正在取消"):t("NAS 正在保存备份，尚未全部完成。手机离线或改为 Wi-Fi 连接不影响本次保存。");
+   :task.state==='cancelling'?t("正在取消"):task.sealing==='discarding'?t("正在丢弃这次没有保存成功的备份。"):t("NAS 正在保存备份，尚未全部完成。手机离线或改为 Wi-Fi 连接不影响本次保存。");
   return {kind:'nas',canDisconnect:true,title,message};
  }
  if(!running||task.state==='cancelling')return null;

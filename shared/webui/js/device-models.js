@@ -1,5 +1,5 @@
-import { t } from './i18n.js?v=1.2.0-20261220-native-1';
-import {DEVICE_MODELS} from './device-model-catalog.js?v=1.2.0-20261220-native-1';
+import { t } from './i18n.js?v=1.3.0-20261224-native-1';
+import {DEVICE_MODELS} from './device-model-catalog.js?v=1.3.0-20261224-native-1';
 
 function identifier(value) { return typeof value==='string'?value.trim():''; }
 

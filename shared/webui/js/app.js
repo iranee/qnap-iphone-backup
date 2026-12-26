@@ -1,29 +1,29 @@
-import {api,openSession,mutate} from './api.js?v=1.2.0-20261220-native-1';
-import {t,getLocale,saveLocalePreference} from './i18n.js?v=1.2.0-20261220-native-1';
-import {escapeHTML as esc,bytes,date,stateLabel,active,batteryIcon,afterTransition} from './ui.js?v=1.2.0-20261220-native-1';
-import {deviceModelName,deviceOSName} from './device-models.js?v=1.2.0-20261220-native-1';
-import {deviceKind,deviceArtwork,deviceArtworkAttributes,deviceThumbnailHTML,shortDeviceModel} from './device-presentation.js?v=1.2.0-20261220-native-1';
-import {storagePathLabel} from './storage-location.js?v=1.2.0-20261220-native-1';
-import {install} from './more.js?v=1.2.0-20261220-native-1';
-import {installEdgeBack} from './edge-back.js?v=1.2.0-20261220-native-1';
-import {backupView,sameBackupRecords,backupDisplayDeviceId,backupAvailable,backupVerificationLabel,canCancelTask,primaryDeviceTask,recentBackupFailure} from './backup-model.js?v=1.2.0-20261220-native-1';
-import {createTaskHistory} from './task-history.js?v=1.2.0-20261220-native-1';
-import {taskKindLabel,taskStateLabel} from './prepared-view.js?v=1.2.0-20261220-native-1';
-import {historySettings,backupPreparationNotice,historyPolicySaveIsComplete,currentOnlyNotice,HISTORY_RETENTION_LABEL,DEFAULT_HISTORY_RETENTION,MAX_HISTORY_RETENTION} from './settings-view.js?v=1.2.0-20261220-native-1';
-import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
-import {backupCancelWarning,backupConnectionNoticeHTML,wifiReconnectHint} from './backup-handoff.js?v=1.2.0-20261220-native-1';
-import {createHomeScreenPreview} from './home-screen-preview.js?v=1.2.0-20261220-native-1';
-import {renderTaskProgress,taskProgressBrief,policyProgressBrief} from './task-view.js?v=1.2.0-20261220-native-1';
-import {deviceAttentionHTML} from './task-attention.js?v=1.2.0-20261220-native-1';
-import {installWorkflow} from './workflow.js?v=1.2.0-20261220-native-1';
-import {installHistory} from './history.js?v=1.2.0-20261220-native-1';
-import {postRestoreState,postRestoreSummary} from './post-restore.js?v=1.2.0-20261220-native-1';
-import {installAppUpdate} from './app-update.js?v=1.2.0-20261220-native-1';
-import {installNotifications} from './notifications-view.js?v=1.2.0-20261220-native-1';
-import {renderMarkdown} from './markdown.js?v=1.2.0-20261220-native-1';
+import {api,openSession,mutate} from './api.js?v=1.3.0-20261224-native-1';
+import {t,getLocale,saveLocalePreference} from './i18n.js?v=1.3.0-20261224-native-1';
+import {escapeHTML as esc,bytes,date,stateLabel,active,batteryIcon,afterTransition} from './ui.js?v=1.3.0-20261224-native-1';
+import {deviceModelName,deviceOSName} from './device-models.js?v=1.3.0-20261224-native-1';
+import {deviceKind,deviceArtwork,deviceArtworkAttributes,deviceThumbnailHTML,shortDeviceModel} from './device-presentation.js?v=1.3.0-20261224-native-1';
+import {storagePathLabel} from './storage-location.js?v=1.3.0-20261224-native-1';
+import {install} from './more.js?v=1.3.0-20261224-native-1';
+import {installEdgeBack} from './edge-back.js?v=1.3.0-20261224-native-1';
+import {backupView,sameBackupRecords,backupDisplayDeviceId,backupAvailable,backupVerificationLabel,canCancelTask,primaryDeviceTask,recentBackupFailure} from './backup-model.js?v=1.3.0-20261224-native-1';
+import {createTaskHistory} from './task-history.js?v=1.3.0-20261224-native-1';
+import {taskKindLabel,taskStateLabel} from './prepared-view.js?v=1.3.0-20261224-native-1';
+import {historySettings,backupPreparationNotice,historyPolicySaveIsComplete,currentOnlyNotice,HISTORY_RETENTION_LABEL,DEFAULT_HISTORY_RETENTION,MAX_HISTORY_RETENTION} from './settings-view.js?v=1.3.0-20261224-native-1';
+import {isIdentityError} from './identity-error.js?v=1.3.0-20261224-native-1';
+import {backupCancelWarning,backupConnectionNoticeHTML,wifiReconnectHint} from './backup-handoff.js?v=1.3.0-20261224-native-1';
+import {createHomeScreenPreview} from './home-screen-preview.js?v=1.3.0-20261224-native-1';
+import {renderTaskProgress,taskProgressBrief,policyProgressBrief,sealingProgressBrief} from './task-view.js?v=1.3.0-20261224-native-1';
+import {deviceAttentionHTML} from './task-attention.js?v=1.3.0-20261224-native-1';
+import {installWorkflow} from './workflow.js?v=1.3.0-20261224-native-1';
+import {installHistory} from './history.js?v=1.3.0-20261224-native-1';
+import {postRestoreState,postRestoreSummary} from './post-restore.js?v=1.3.0-20261224-native-1';
+import {installAppUpdate} from './app-update.js?v=1.3.0-20261224-native-1';
+import {installNotifications} from './notifications-view.js?v=1.3.0-20261224-native-1';
+import {renderMarkdown} from './markdown.js?v=1.3.0-20261224-native-1';
 
 if(!document.querySelector('link[data-next-style]')){
-  const style=document.createElement('link');style.rel='stylesheet';style.dataset.nextStyle='';style.href=new URL('../css/app.css?v=1.2.0-20261220-native-1',import.meta.url).href;document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.dataset.nextStyle='';style.href=new URL('../css/app.css?v=1.3.0-20261224-native-1',import.meta.url).href;document.head.append(style);
 }
 
 const $=s=>document.querySelector(s),SC=$('#sc'),el=(t,c,h)=>{const e=document.createElement(t);e.className=c||'';if(h!=null)e.innerHTML=h;return e};
@@ -44,8 +44,9 @@ let taskFilter='all',taskPaging=false,taskPageError='';
 function taskList(deviceId){
   const list=S.tasks.filter(task=>(!deviceId||task.deviceId===deviceId)&&(taskFilter==='all'||task.state===taskFilter));
   const policies=S.policies.filter(p=>(!deviceId||p.deviceId===deviceId)&&(taskFilter==='all'||taskFilter===(p.state==='running'?'running':'interrupted')));
+  const sealings=S.devices.filter(d=>d.sealing&&(!deviceId||d.id===deviceId)&&(taskFilter==='all'||taskFilter===sealingFilter[d.sealing.state]));
   const filter=grp([row(T('任务状态'),{v:taskFilter==='all'?T('全部状态'):esc(stateLabel(taskFilter)),a:'taskfilter',i:['list','#8e8e93']})]);
-  const results=policies.length||list.length?grp([...policies.map(p=>policyRow(p,!deviceId)),...list.map(task=>taskRow(task,!deviceId))]):note(T('暂无任务'),T('没有符合条件的任务。'));
+  const results=policies.length||sealings.length||list.length?grp([...policies.map(p=>policyRow(p,!deviceId)),...sealings.map(d=>sealingRow(d,!deviceId)),...list.map(task=>taskRow(task,!deviceId))]):note(T('暂无任务'),T('没有符合条件的任务。'));
   const error=taskPageError?note(T('操作没有完成'),esc(taskPageError)):'';
   const more=hist.hasMore?`<button class="bt g" data-a="taskmore"${taskPaging?' disabled':''}>${T(taskPaging?'正在加载…':'加载较早的任务')}</button>`:'';
   const warning=S.taskRecordingStatus==='partial'?`<p class="gf wr" role="status">${T('部分还原记录无法读取，任务列表可能不完整；请先核对手机，不要据此重复还原。')}</p>`:'';
@@ -109,7 +110,10 @@ const startupMessages={
 };
 const startupMessage=()=>startupMessages[S.status?.startupState]?.[getLocale()==='en'?1:0]||'';
 const startupNotice=()=>{const message=startupMessage();return !message?'':S.status.startupState==='initializing'?waiting(esc(message)):note(T('备份记录暂时无法读取'),esc(message))};
-const busyDev=id=>S.tasks.some(k=>k.deviceId===id&&active(k));
+// 整理保存在排队、进行、暂停中、丢弃中时设备算忙，与后端一致。已暂停、失败、数据可疑不算在跑。
+const sealingBusy=d=>['queued','running','stopping','discarding'].includes(d?.sealing?.state);
+const sealingFilter={queued:'queued',running:'running',stopping:'running',discarding:'running',paused:'paused',failed:'failed',data_suspect:'failed'};
+const busyDev=id=>S.tasks.some(k=>k.deviceId===id&&active(k))||sealingBusy(S.devices.find(d=>d.id===id));
 const devRow=(d,a)=>`<div class="rw tap" data-a="${esc(a)}" role="button" tabindex="0">${deviceThumbnailHTML(d,26,39,'dvi')}<div class="rx">${esc(d.name||deviceKind(d))}<small>${esc([shortDeviceModel(d),d.connected&&d.paired?(d.connection==='usb'?'USB':'Wi-Fi'):linkLabel(d)].filter(Boolean).join(' · '))}</small></div>${busyDev(d.id)?'<span class="sp"></span>':d.connected&&d.paired?'<i class="od"></i>':''}<span class="cv">${ic('chev',14)}</span></div>`;
 const encryptionLabel=d=>typeof d.encrypted==='boolean'?t(d.encrypted?'已开启':'未开启'):'—';
 const encryptionRow=d=>row(T('备份加密'),{v:esc(encryptionLabel(d)),a:'go:encrypt',i:['lock',d.encrypted===true?'var(--gr)':'#8e8e93']});
@@ -121,8 +125,8 @@ function deviceCard(d){
   const charging=known&&isCharging(d);
   const power=known?`<span class="device-power"${charging?` title="${T('正在充电')}"`:''}><small>${T('电量')}</small><b>${battery}${batteryIcon(d.battery,charging)}</b></span>`:'';
   const last=backupView(S.backups,d.id).visible.filter(backupAvailable).map(when).concat(d.lastBackupAt).filter(value=>value&&Number.isFinite(new Date(value).getTime())).sort((a,b)=>new Date(b)-new Date(a))[0];
-  const task=S.tasks.find(k=>k.deviceId===d.id&&active(k)),policy=task?null:policyFor(d.id),brief=task?taskProgressBrief(task):policy?policyProgressBrief(policy):null;
-  const work=brief?`<span class="device-task">${ic(task?'clock':'arch',14)}<span>${esc((task?taskKindLabel(task):t('应用历史策略'))+' · '+brief.label)}</span>${brief.percent===null?'':`<b>${brief.percent}%</b>`}</span>${task||policy.state==='running'?meter(brief):''}${brief.facts.length?`<span class="device-detail">${esc(brief.facts.join(' · '))}</span>`:''}`:'';
+  const task=S.tasks.find(k=>k.deviceId===d.id&&active(k)),sealing=d.sealing&&(!task||task.sealing)?d.sealing:null,policy=task||sealing?null:policyFor(d.id),brief=sealing?sealingProgressBrief(sealing):task?taskProgressBrief(task):policy?policyProgressBrief(policy):null;
+  const work=brief?`<span class="device-task">${ic(task?'clock':'arch',14)}<span>${esc((sealing?t('整理保存'):task?taskKindLabel(task):t('应用历史策略'))+' · '+brief.label)}</span>${brief.percent===null?'':`<b>${brief.percent}%</b>`}</span>${sealing?brief.indeterminate?meter(brief):'':task||policy.state==='running'?meter(brief):''}${brief.facts.length?`<span class="device-detail">${esc(brief.facts.join(' · '))}</span>`:''}`:'';
   const fact=(label,value,extra='')=>`<span class="device-fact"><small>${T(label)}</small><b>${esc(value)}</b>${extra?`<small>${esc(extra)}</small>`:''}</span>`;
   return `<button class="device-card" data-a="dev:${esc(d.id)}">${deviceThumbnailHTML(d,56,84,'device-art')}<span class="device-summary"><b class="device-name">${esc(d.name||deviceKind(d))}</b><span class="device-detail">${esc([model(d),system(d)].filter(Boolean).join(' · ')||t('未知设备'))}</span><span class="device-status"><span class="device-link${d.connected&&d.paired?' ok':''}">● ${esc(linkLabel(d))}</span>${power}</span>${work}</span><span class="device-facts">${fact('最近备份',last?date(last):'—')}${fact('总容量',total===null?'—':bytes(total),free===null?'':t('可用 {0}',bytes(free)))}</span></button>`;
 }
@@ -133,8 +137,14 @@ function policyRow(p,many){
   const progress=running?`${meter(brief)}<small class="wr">${esc([brief.label,...brief.facts].join(' · '))}</small>`:'';
   return row(T('应用历史策略')+progress,{s:esc([running?date(p.startedAt):brief.label,many?p.deviceName:''].filter(Boolean).join(' · ')),v:brief.percent===null?'':brief.percent+'%',i:['arch','#ff9f0a'],a:'policy:'+p.deviceId});
 }
+function sealingRow(d,many){
+  const brief=sealingProgressBrief(d.sealing);
+  const progress=brief.indeterminate?meter(brief):'';
+  return row(T('整理保存')+progress,{s:esc([...brief.facts,many?d.name||deviceKind(d):''].filter(Boolean).join(' · ')),v:esc(brief.label),i:['arch','#ff9f0a'],a:'sealing:'+d.id});
+}
 function taskRow(k,many){
-  const brief=active(k)?taskProgressBrief(k):null;
+  const sealing=k.sealing?S.devices.find(d=>d.id===k.deviceId)?.sealing:null;
+  const brief=active(k)?sealing?sealingProgressBrief(sealing):taskProgressBrief(k):null;
   const progress=brief?`${meter(brief)}<small class="wr">${esc([brief.label,...brief.facts].join(' · '))}</small>`:'';
   return row(esc(taskKindLabel(k))+progress,{s:esc([date(k.createdAt),brief?'':taskStateLabel(k,stateLabel),many?k.deviceName:''].filter(Boolean).join(' · ')),v:brief&&brief.percent!==null?brief.percent+'%':'',i:taskIcon(k),a:'task:'+k.id});
 }
@@ -154,14 +164,15 @@ function hero(d,restoreSummary){
   let state,main,hint='';
   if(task){
     hint=wifiReconnectHint(d,task);
-    state=`<span class="hk b">${esc(taskKindLabel(task))} · ${esc(taskStateLabel(task,stateLabel))}</span>${deviceAttentionHTML(task)||backupConnectionNoticeHTML(task,d)}<div class="hero-progress">${renderTaskProgress(task,{compact:true})}</div><p>${T('任务在 NAS 后台执行，可以离开这个页面。')}</p>`;
+    state=`<span class="hk b">${esc(taskKindLabel(task))} · ${esc(taskStateLabel(task,stateLabel))}</span>${deviceAttentionHTML(task)||backupConnectionNoticeHTML(task,d)}<div class="hero-progress">${renderTaskProgress(task,{compact:true,sealing:d.sealing})}</div><p>${T('任务在 NAS 后台执行，可以离开这个页面。')}</p>`;
     main=canCancelTask(task)?`<button class="bt g" data-a="cancel:${esc(task.id)}">${T(task.kind==='backup'?'取消备份':'取消任务')}</button>`:`<button class="bt" disabled>${T('正在进行…')}</button>`;
   }else if(!c){
     state=`<span class="hk m"><span class="sp"></span>${T('正在读取设置…')}</span>`;main=`<button class="bt" disabled>${T('立即备份')}</button>`;
   }else if(!c.storage){
     state=`<span class="hk m">${T('需要保存位置')}</span><h3>${T('先选择保存位置')}</h3><p>${T('选好保存位置后才能开始备份。')}</p>`;main=`<button class="bt" data-a="store">${T('选择保存位置')}</button>`;
   }else{
-    const ready=d.connected&&d.paired&&!S.busy;hint=d.connected?d.paired?'':trustPending(d)?t('请在设备上点“信任”后再备份。'):t('正在确认与设备的连接，稍后即可备份。'):wifiReconnectHint(d,null)||t('连接设备后即可备份。');
+    // 还有备份没整理保存完时后端会拒绝新备份，所以先禁用按钮并说明原因。
+    const ready=d.connected&&d.paired&&!S.busy&&!d.sealing;hint=d.sealing?t('先处理下面这次备份的整理保存，才能开始新的备份。'):d.connected?d.paired?'':trustPending(d)?t('请在设备上点“信任”后再备份。'):t('正在确认与设备的连接，稍后即可备份。'):wifiReconnectHint(d,null)||t('连接设备后即可备份。');
     state=restoreSummary?`<span class="hk">${ic('ok',16)}${esc(restoreSummary.timeLabel)}</span><h3>${T('还原后尚无新的可用备份')}</h3><p>${esc(restoreSummary.note)}</p>`:saved?`<span class="hk">${ic('ok',16)}${T(v.latest?'当前备份已保存':'历史版本已保存')}</span><h3>${T('每一份珍贵，都妥善安放。')}</h3><p>${esc(v.latest?t('{0} 备份完成。',date(when(saved))):t('{0} 已保存为历史版本。',date(when(saved))))}</p>`:`<span class="hk m">${T('准备第一份备份')}</span><h3>${T('把珍贵，留在身边。')}</h3><p>${T('首次备份会完整保存这台设备的数据，用时较长。')}</p>`;
     main=`<button class="bt" data-a="backup"${ready?'':' disabled'}>${T(S.busy?'正在提交…':'立即备份')}</button>`;
   }
@@ -199,7 +210,7 @@ home:()=>{
   const stats=summary?[[summary.timeLabel,summary.time],[summary.sizeLabel,summary.size],[summary.extraLabel,summary.extra]]:[[t('最近备份'),shortDate(when(saved)||d.lastBackupAt)],[t('完整大小'),size(saved?.size)],[t('可用版本'),v.visible.filter(b=>backupAvailable(b)&&!unfinished(b)).length]];
   const restoreLink=summary?row(esc(summary.timeLabel),{v:esc(summary.time),i:taskIcon(restored.restore),a:'task:'+restored.restore.id}):'';
   const lastRow=last?row(T('最近任务'),{v:esc(taskKindLabel(last)+' · '+taskStateLabel(last,stateLabel)),i:taskIcon(last),a:'task:'+last.id}):row(T('最近任务'),{v:T('暂无'),i:['clock','#8e8e93']});
-  return [t('概览'),hero(d,summary)+workflow.holdStatus(d)+`<div class="st">${stats.map(([label,value])=>`<div><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div>`+usage(d)+grp([restoreLink,...(!summary||last?.id!==restored.restore.id?[lastRow]:[]),row(T('设备信息'),{i:['info','#8e8e93'],a:'go:info'})],T('备份保存在你的 NAS，数据始终由你掌握。')),{}];
+  return [t('概览'),hero(d,summary)+workflow.sealingStatus(d.id)+workflow.holdStatus(d)+`<div class="st">${stats.map(([label,value])=>`<div><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div>`+usage(d)+grp([restoreLink,...(!summary||last?.id!==restored.restore.id?[lastRow]:[]),row(T('设备信息'),{i:['info','#8e8e93'],a:'go:info'})],T('备份保存在你的 NAS，数据始终由你掌握。')),{}];
 },
 info:()=>{
   const d=cur(),o={back:S.st.at(-2)?.n==='set'?t('设置'):t('概览')};if(!d)return [t('设备信息'),'',o];
@@ -282,7 +293,7 @@ function mk(f,root){
   const previous=root?f.origin?.st.at(-1):S.st.at(-2);
   const left=!root?`<button class="bb" data-a="back">${ic('back',22)}${esc(previous?.title||t('返回'))}</button>`:f.n!=='devs'?`<button class="bb mb" data-a="back">${ic('back',22)}<span>${esc(previous?.title||t('我的设备'))}</span></button>`:'';
   const mid=d?`<div class="dt" role="tablist">${TABS.map(x=>`<button role="tab" data-a="tab:${x[0]}"${x[0]===S.tab?' class="on" aria-selected="true"':' aria-selected="false"'}>${T(x[2])}${x[0]==='tasks'&&busyDev(d.id)?'<i></i>':''}</button>`).join('')}</div>`:'';
-  const named=d?f.n!=='home'&&f.n!=='logs'&&d:f.n==='workflowPolicy'&&cur();
+  const named=d?f.n!=='home'&&f.n!=='logs'&&d:(f.n==='workflowPolicy'||f.n==='workflowSealing')&&cur();
   const sub=named?`<p class="hs2">${esc(named.name||deviceKind(named))}</p>`:'';
   const stale=root&&S.loaded&&S.error?note(T('刷新失败，仍显示上次读取结果。'),esc(S.error),`<button class="bt g" data-a="refresh">${T('重试')}</button>`):'';
   const startup=o.quiet?'':startupNotice();
@@ -424,6 +435,8 @@ function locked(){
   if(startupMessage()){toast(esc(startupMessage()));return true}
   const task=S.tasks.find(k=>k.deviceId===S.dev&&active(k)&&k.kind!=='baseprepare');
   if(task)toast(T('任务执行期间暂不能修改此设备的设置。'));
+  // 已暂停、失败、数据可疑时没有活动任务，但后端仍会拒绝改设置，这里先拦住。
+  else if(cur()?.sealing){toast(T('先处理这次备份的整理保存，再修改此设备的设置。'));return true}
   return !!task;
 }
 
@@ -510,6 +523,8 @@ function poll(){
     try{
       const before=S.tasks.filter(active).length;
       if(startupMessage()||Date.now()-lastOverview>=9000){await loadOverview(false);if(!cfg())await loadSettings();else if(S.dev)backgroundRead(workflow.refreshPolicy(S.dev));lastOverview=Date.now()}
+      // 整理保存进行时每 3 秒重读一次概览，进度数字才跟得上。只多读概览，不动 9 秒一次的其它读取。
+      else if(S.devices.some(d=>['queued','running','stopping','discarding'].includes(d.sealing?.state)))await loadOverview(false);
       if(!startupMessage())updateTasks(await api('tasks/live',{timeoutMs:6000}),true);
       if(before!==S.tasks.filter(active).length){await loadOverview(false);lastOverview=Date.now()}
       S.loaded=true;S.error='';draw();
@@ -664,7 +679,7 @@ async function leaveGone(id,how,done){
 }
 async function loadAbout(){
   let html='';
-  for(const url of [...(getLocale()==='en'?[new URL('./about.en.md?v=1.2.0-20261220-native-1',import.meta.url)]:[]),new URL('./about.md?v=1.2.0-20261220-native-1',import.meta.url)]){
+  for(const url of [...(getLocale()==='en'?[new URL('./about.en.md?v=1.3.0-20261224-native-1',import.meta.url)]:[]),new URL('./about.md?v=1.3.0-20261224-native-1',import.meta.url)]){
     try{const response=await fetch(url,{cache:'no-cache'});if(response.ok)html=renderMarkdown(await response.text(),1)}catch{}
     if(html)break;
   }
@@ -694,7 +709,7 @@ function renderManual(source){
 }
 async function loadManual(){
   let html='';
-  for(const url of [...(getLocale()==='en'?[new URL('./manual.en.md?v=1.2.0-20261220-native-1',import.meta.url)]:[]),new URL('./manual.md?v=1.2.0-20261220-native-1',import.meta.url)]){
+  for(const url of [...(getLocale()==='en'?[new URL('./manual.en.md?v=1.3.0-20261224-native-1',import.meta.url)]:[]),new URL('./manual.md?v=1.3.0-20261224-native-1',import.meta.url)]){
     try{const response=await fetch(url,{cache:'no-cache'});if(response.ok)html=renderManual(await response.text())}catch{}
     if(html)break;
   }
@@ -711,7 +726,7 @@ function openDev(id,to){
 }
 const RESUME={};
 const OPEN={gone:()=>openRemoved(),about:()=>openAbout(),manual:()=>openManual(),sys:async()=>{nav('sys',undefined,false,null,1);updates.refresh();await loadStore()}};
-const loadQR=()=>window.IPhoneBackupQR?Promise.resolve():new Promise((ok,no)=>{const s=el('script');s.src=new URL('./qrcode.js?v=1.2.0-20261220-native-1',import.meta.url).href;s.onload=ok;s.onerror=()=>no(new Error(t('请稍后重试。')));document.head.append(s)});
+const loadQR=()=>window.IPhoneBackupQR?Promise.resolve():new Promise((ok,no)=>{const s=el('script');s.src=new URL('./qrcode.js?v=1.3.0-20261224-native-1',import.meta.url).href;s.onload=ok;s.onerror=()=>no(new Error(t('请稍后重试。')));document.head.append(s)});
 async function copyText(text){
   if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text);
   // 用 http 地址访问 NAS 时浏览器不提供剪贴板接口
@@ -764,6 +779,10 @@ backup:()=>S.recordsWait||recordsFailed(S.dev)?fail(new Error(t('备份记录暂
 policy:id=>{
   if(!S.devices.some(d=>d.id===id))return;
   return openPage(OPEN.workflowPolicy,id);
+},
+sealing:id=>{
+  if(!S.devices.some(d=>d.id===id))return;
+  return openPage(OPEN.workflowSealing,id);
 },
 delv:id=>A.deleteHistory(id),verify:id=>A.archiveManage(id),
 add:()=>location.assign('/onboarding'),

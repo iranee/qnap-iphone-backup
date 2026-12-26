@@ -1,5 +1,5 @@
-import { getLocale, t } from './i18n.js?v=1.2.0-20261220-native-1';
-import { setupFocusModality } from './focus.js?v=1.2.0-20261220-native-1';
+import { getLocale, t } from './i18n.js?v=1.3.0-20261224-native-1';
+import { setupFocusModality } from './focus.js?v=1.3.0-20261224-native-1';
 
 export const $ = (selector, node = document) => node.querySelector(selector);
 export const $$ = (selector, node = document) => [...node.querySelectorAll(selector)];

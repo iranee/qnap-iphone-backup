@@ -1,12 +1,12 @@
-import {t, ht, getLocale} from './i18n.js?v=1.2.0-20261220-native-1';
-import {$, escapeHTML as esc, dialog, closeDialog, showDialogError, icon, bytes, date, active, toast} from './ui.js?v=1.2.0-20261220-native-1';
-import {api, mutate} from './api.js?v=1.2.0-20261220-native-1';
-import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
-import {nativeHistoryMediaKind, readNativeHistoryMedia} from './native-api.js?v=1.2.0-20261220-native-1';
-import {createWorkQueue} from './content-requests.js?v=1.2.0-20261220-native-1';
-import {createPreviewCache, capturePreview, shrinkPreview, paintPreview} from './preview-cache.js?v=1.2.0-20261220-native-1';
-import {createWheelPager} from './content-scroll.js?v=1.2.0-20261220-native-1';
-import {CONNECTION_MODES, connectionModeValue, connectionModeLabel, historyPolicySaveIsComplete, currentOnlyNotice} from './settings-view.js?v=1.2.0-20261220-native-1';
+import {t, ht, getLocale} from './i18n.js?v=1.3.0-20261224-native-1';
+import {$, escapeHTML as esc, dialog, closeDialog, showDialogError, icon, bytes, date, active, toast} from './ui.js?v=1.3.0-20261224-native-1';
+import {api, mutate} from './api.js?v=1.3.0-20261224-native-1';
+import {isIdentityError} from './identity-error.js?v=1.3.0-20261224-native-1';
+import {nativeHistoryMediaKind, readNativeHistoryMedia} from './native-api.js?v=1.3.0-20261224-native-1';
+import {createWorkQueue} from './content-requests.js?v=1.3.0-20261224-native-1';
+import {createPreviewCache, capturePreview, shrinkPreview, paintPreview} from './preview-cache.js?v=1.3.0-20261224-native-1';
+import {createWheelPager} from './content-scroll.js?v=1.3.0-20261224-native-1';
+import {CONNECTION_MODES, connectionModeValue, connectionModeLabel, historyPolicySaveIsComplete, currentOnlyNotice} from './settings-view.js?v=1.3.0-20261224-native-1';
 
 export function nativeConnectionServiceMessage(status) {
   const services = Array.isArray(status?.connection_services) ? status.connection_services : [];
@@ -334,7 +334,7 @@ export function createNativeHistoryMedia(root, {valid, onError, readMedia = read
         let result = cached || await readMedia(node.dataset.historyMedia,{signal:record.controller.signal,video:isVideo});
         if (!current()) return;
         if (!isVideo && ['image/heic','image/heif'].includes(result.type)) {
-          const {decodeNativeImage} = await import('./native-image.js?v=1.2.0-20261220-native-1');
+          const {decodeNativeImage} = await import('./native-image.js?v=1.3.0-20261224-native-1');
           result = await decodeNativeImage(result,{signal:record.controller.signal,thumbnail:node.dataset.historyThumbnail === 'true'});
           if (!current()) return;
         }

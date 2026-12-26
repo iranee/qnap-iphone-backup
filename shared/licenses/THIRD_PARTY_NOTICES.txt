@@ -9,10 +9,10 @@ iOS Backup 的 Go 应用本身仅使用 Go 标准库，源码采用 `AGPL-3.0-on
 | Component | Pinned commit | Upstream | License | Patches |
 |-----------|--------------|----------|---------|---------|
 | libplist | `32428aba...` | https://github.com/libimobiledevice/libplist | LGPL-2.1 | 无 |
-| libimobiledevice-glue | `da770a76...` | https://github.com/libimobiledevice/libimobiledevice-glue | LGPL-2.1 | 无 |
+| libimobiledevice-glue | `da770a76...` | https://github.com/libimobiledevice/libimobiledevice-glue | LGPL-2.1 | `linux-tcp-autotuning.patch` |
 | libusbmuxd | `93eb168b...` | https://github.com/libimobiledevice/libusbmuxd | LGPL-2.1 | 无 |
 | libtatsu | `60a39f36...` | https://github.com/libimobiledevice/libtatsu | LGPL-2.1 | 无 |
-| libimobiledevice | `fa0f7919...` | https://github.com/libimobiledevice/libimobiledevice | LGPL-2.1 | `afc-return-after-receive-error.patch`, `backup-activity-records.patch`, `backup-operation-records.patch`, `backup-transfer-records.patch`, `restore-preserve-files.patch`, `snapshot-copy-replace.patch` |
+| libimobiledevice | `9d5151f2...` | https://github.com/libimobiledevice/libimobiledevice | LGPL-2.1 | `mobilebackup2-hello-cleanup.patch`, `backup-activity-records.patch`, `backup-client-initialization.patch`, `backup-handshake-diagnostics.patch`, `backup-operation-records.patch`, `backup-prepare-gate.patch`, `backup-transfer-records.patch`, `restore-preserve-files.patch`, `snapshot-copy-replace.patch` |
 | libgeneral | `81e46367...` | https://github.com/tihmstar/libgeneral | LGPL-2.1 | 无 |
 | usbmuxd2 | `744c46fc...` | https://github.com/tihmstar/usbmuxd2 | LGPL-3.0 | `client-disconnect-exception.patch` |
 | netmuxd | `ac8da974...` | https://github.com/jkcoxson/netmuxd | LGPL-2.1-only | `observability.patch`, `heartbeat-reconnect-after-sleep.patch`, `restore-helper-binaries.patch` |
@@ -21,9 +21,13 @@ iOS Backup 的 Go 应用本身仅使用 Go 标准库，源码采用 `AGPL-3.0-on
 
 本地补丁位于 `third_party/patches/`。每个补丁都记录在对应组件的 `patches` 数组中。补丁内容：
 
-- **libimobiledevice/afc-return-after-receive-error.patch** ：修复 AFC 接收错误后的返回处理
+- **libimobiledevice-glue/linux-tcp-autotuning.patch** ：跳过 Linux TCP 连接上的固定 128 KiB `SO_SNDBUF`/`SO_RCVBUF` 覆盖，保留内核缓冲区自动调优以解除 Wi-Fi 备份吞吐瓶颈
+- **libimobiledevice/mobilebackup2-hello-cleanup.patch** ：修复 `mobilebackup2_version_exchange()` 在发送 Hello 失败时重复释放 `dict` 的问题
 - **libimobiledevice/backup-activity-records.patch** ：为备份任务增加可选的无载荷协议活动计数和阶段标记，供无活动超时判断使用
+- **libimobiledevice/backup-client-initialization.patch** ：检查 `mobilebackup2_client_new()`、`notification_proxy` 和 `afc` 初始化返回值，避免真实错误被掩盖为 `-1` 并保证资源规范释放；`backup`/`restore` 遇到 NP/AFC 初始化失败时快速失败，其余命令对 NP 初始化失败保持容错
+- **libimobiledevice/backup-handshake-diagnostics.patch** ：为备份任务增加可选（`IOSBK_BACKUP_DIAG=1`）的无载荷分阶段握手诊断输出，覆盖 lockdown、服务连接/TLS、DeviceLink 与 Hello 阶段而不改变既有协议行为
 - **libimobiledevice/backup-operation-records.patch** ：为备份任务增加可选的操作步骤记录，默认不启用
+- **libimobiledevice/backup-prepare-gate.patch** ：为备份任务增加可选的准备闸门，设备开始传输文件前先等主程序备好本次备份目录，默认不启用
 - **libimobiledevice/backup-transfer-records.patch** ：为备份任务增加可选的传输量记录，供进度与速度显示使用
 - **libimobiledevice/restore-preserve-files.patch** ：还原时把将被覆盖或删除的备份文件移入隔离目录保留，不直接删除
 - **libimobiledevice/snapshot-copy-replace.patch** ：备份时复制文件改为先移除旧文件名再新建，不在原文件上改写，避免改动与历史版本共用的文件

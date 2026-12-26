@@ -1,5 +1,5 @@
-import { t } from './i18n.js?v=1.2.0-20261220-native-1';
-import {bytes as formatBytes,date as formatDate,active} from './ui.js?v=1.2.0-20261220-native-1';
+import { t } from './i18n.js?v=1.3.0-20261224-native-1';
+import {bytes as formatBytes,date as formatDate,active} from './ui.js?v=1.3.0-20261224-native-1';
 
 // These values describe one saved NAS backup, never the live phone or the
 // source/size of an unrelated operation targeting this physical device.
@@ -101,7 +101,8 @@ export function recentDeviceTask(items,deviceId,isActive) {
 }
 
 export function recentBackupFailure(items, deviceId, savedBackup) {
-  const last = items.filter(task => task.deviceId === deviceId && task.kind === 'backup' &&
+  // A backup that is still being saved into history is reported by its own status card.
+  const last = items.filter(task => task.deviceId === deviceId && task.kind === 'backup' && !task.sealing &&
     ['succeeded', 'failed', 'paused', 'interrupted', 'cancelled'].includes(task.state))
     .sort((a, b) => taskEnd(b) - taskEnd(a) || String(b.id).localeCompare(String(a.id)))[0];
   return ['failed', 'paused', 'interrupted'].includes(last?.state) &&

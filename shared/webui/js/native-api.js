@@ -224,8 +224,21 @@ export function nativeDevice(d) {
     backingUp:d.backing_up === true, backupJobId:d.backup_job_id || '', backupProgress:d.backup_progress || null,
     lastBackupAt:date(d.last_backup_at), autoBackupHold:d.auto_backup_hold === true,
     autoBackupHoldPersistence:['pending','saved','error'].includes(d.auto_backup_hold_persistence) ? d.auto_backup_hold_persistence : null,
-    autoBackupHoldVersion:typeof d.auto_backup_hold_version === 'string' ? d.auto_backup_hold_version : '', native:d
+    autoBackupHoldVersion:typeof d.auto_backup_hold_version === 'string' ? d.auto_backup_hold_version : '',
+    sealing:nativeSealing(d.sealing_operation), native:d
   };
+}
+// Present only while a transferred backup still has to be saved into history. The backend
+// reports counters without a total, so nothing here can be turned into a percentage.
+const sealingStates = ['queued','running','stopping','paused','failed','data_suspect','discarding'];
+export function nativeSealing(op) {
+  if (!object(op) || !sealingStates.includes(op.state)) return null;
+  const text = value => typeof value === 'string' ? value : '';
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  return {attemptId:text(op.attempt_id), workId:text(op.work_id), jobId:text(op.job_id), state:op.state, phase:text(op.phase),
+    scannedFiles:count(op.scanned_files), syncedFiles:count(op.synced_files), bytes:count(op.bytes), pendingCount:count(op.pending_count),
+    errorCode:text(op.error_code), canPause:op.can_pause === true, canRetry:op.can_retry === true, canDiscard:op.can_discard === true,
+    updatedAt:date(op.updated_at) || ''};
 }
 // Present only while a history-policy change is running or left unfinished.
 function nativePolicy(d) {
@@ -410,9 +423,11 @@ function jobTask(j, device, events = [], formatMessage = value => value) {
   const live = device?.udid === j.udid && device.backup_job_id === j.id ? device : null;
   const p = live?.backup_progress;
   let state = ({starting:'queued', running:'running', stopping:'cancelling', stopped:'cancelled'})[j.state] || j.state || 'unknown';
-  if (state === 'succeeded' && ['pending','failed','uncertain'].includes(j.history_state)) {
-    state = j.history_state === 'failed' ? 'failed' : j.history_state === 'pending' && live?.backing_up === true ? 'archiving' : 'unknown';
+  if (state === 'succeeded' && ['pending','failed','uncertain','paused'].includes(j.history_state)) {
+    state = j.history_state === 'failed' ? 'failed' : j.history_state === 'paused' ? 'paused' : j.history_state === 'pending' && live?.backing_up === true ? 'archiving' : 'unknown';
   }
+  const sealing = device?.udid === j.udid && object(device.sealing_operation) && device.sealing_operation.job_id === j.id ? nativeSealing(device.sealing_operation) : null;
+  if (sealing) state = ({paused:'paused', failed:'failed', data_suspect:'failed'})[sealing.state] || 'archiving';
   const last = events.at(-1);
   const nativePhase = p?.phase || events.findLast(e => e.phase)?.phase || '';
   const nativeProgress = jobProgress(j, p, events, nativePhase);
@@ -420,7 +435,7 @@ function jobTask(j, device, events = [], formatMessage = value => value) {
   const messageParams = live ? live.last_backup_message_params : j.params;
   const phase = ({preparing:'preflight',waiting_authorization:'connecting',waiting_device:'connecting',sending:'transferring',receiving:'transferring',
     completed:'verifying',local_waiting:'preflight',local_scanning:'checking',local_copying:'archiving',local_verifying:'verifying',local_completed:'verifying'})[nativePhase] || '';
-  const failureCode = state === 'cancelled' ? '' : j.error_code || (['failed','unknown'].includes(state) ? j.history_state : '');
+  const failureCode = state === 'cancelled' ? '' : j.error_code || (['failed','unknown'].includes(state) ? sealing ? 'failed' : j.history_state : '');
   const message = code => formatMessage(typeof code === 'string' ? (own(taskMessages,code) ? taskMessages[code] : code) : '');
   return {
     id:j.id, deviceId:j.udid, deviceName:j.device_name || device?.name || j.udid,
@@ -438,6 +453,9 @@ function jobTask(j, device, events = [], formatMessage = value => value) {
     message:message(failureCode || last?.code), failure:failureCode ? {code:failureCode,message:message(failureCode)} : null,
     logs:jobLogs(events,message,formatMessage),
     canStop:j.operation !== 'check' && activeStates.includes(j.state), canResumeBackup:false,
+    // History saving is only reported after the phone has handed over all of its data, so the
+    // "keep the phone connected" notices must not be shown for this task.
+    ...(sealing ? {sealing:sealing.state, devicePhaseCompletedAt:date(j.completed_at) || sealing.updatedAt || date(j.started_at) || null} : {}),
     native:j
   };
 }
@@ -1351,6 +1369,23 @@ export function createNativeAPI({fetch: fetchImpl = globalThis.fetch, origin = g
       if (action === 'history-policy-retry' && method === 'POST') {
         fields(opts.body === undefined ? {} : opts.body,[]);
         return request(`backup-history/${id}/policy-retry`,opts,'POST',{});
+      }
+      if (['sealing-pause','sealing-retry','sealing-discard'].includes(action) && method === 'POST') {
+        const accepted = result => {
+          const operation = nativeSealing(result?.operation);
+          if (!operation) invalidResponse('Invalid history saving acknowledgement.');
+          return {operation};
+        };
+        if (action === 'sealing-pause') {
+          fields(opts.body,['attemptId']);
+          // attempt_id changes on every run; an empty value means "whatever is running now".
+          if (typeof opts.body.attemptId !== 'string' || !/^[A-Za-z0-9_-]{0,128}$/.test(opts.body.attemptId)) throw new APIError('Pausing requires the observed attempt identifier.',400);
+          return accepted(await request(`backup-history/${id}/sealing-pause`,opts,'POST',{attempt_id:opts.body.attemptId}));
+        }
+        fields(opts.body,['workId']);
+        const work = validID(opts.body.workId,pointPattern);
+        if (action === 'sealing-retry') return accepted(await request(`backup-history/${id}/sealing-retry`,opts,'POST',{work_id:opts.body.workId}));
+        return accepted(await request(`backup-history/${id}/sealing/${work}`,opts,'DELETE',{confirm:opts.body.workId}));
       }
       if (action === 'encryption-status' && method === 'GET') {
         const result = await request(`encryption-status/${id}`,opts);

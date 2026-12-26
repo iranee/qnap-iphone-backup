@@ -1,7 +1,7 @@
-import { t } from './i18n.js?v=1.2.0-20261220-native-1';
-import {date} from './ui.js?v=1.2.0-20261220-native-1';
-import {deviceDisplayLabel,backupDisplayLabel} from './device-presentation.js?v=1.2.0-20261220-native-1';
-import {backupDisplayDeviceId,backupReadable} from './backup-model.js?v=1.2.0-20261220-native-1';
+import { t } from './i18n.js?v=1.3.0-20261224-native-1';
+import {date} from './ui.js?v=1.3.0-20261224-native-1';
+import {deviceDisplayLabel,backupDisplayLabel} from './device-presentation.js?v=1.3.0-20261224-native-1';
+import {backupDisplayDeviceId,backupReadable} from './backup-model.js?v=1.3.0-20261224-native-1';
 
 const stamp=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&Date.parse(value)>0?Date.parse(value):0;
 export function latestSuccessfulRestore(tasks,deviceId){

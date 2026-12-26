@@ -1,4 +1,4 @@
-import {active} from './ui.js?v=1.2.0-20261220-native-1';
+import {active} from './ui.js?v=1.3.0-20261224-native-1';
 
 // Explicit history pages stay in memory across live polling and are cleared
 // with the authenticated identity. Polling cannot reset the pagination cursor.

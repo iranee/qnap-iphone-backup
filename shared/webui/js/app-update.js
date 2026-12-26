@@ -1,4 +1,4 @@
-import {t} from './i18n.js?v=1.2.0-20261220-native-1';
+import {t} from './i18n.js?v=1.3.0-20261224-native-1';
 
 const STEPS = {downloading: '正在下载更新…', installing: '正在安装更新…', restarting: '正在重启应用…'};
 const ERRORS = {

@@ -1,8 +1,8 @@
-import { ht, t } from './i18n.js?v=1.2.0-20261220-native-1';
-import {deviceDisplayLabel,backupDisplayLabel} from './device-presentation.js?v=1.2.0-20261220-native-1';
-import {escapeHTML as esc, date, bytes, active, kindLabel} from './ui.js?v=1.2.0-20261220-native-1';
-import {deviceAttention} from './task-attention.js?v=1.2.0-20261220-native-1';
-import {isMigrationPackageImport} from './task-history.js?v=1.2.0-20261220-native-1';
+import { ht, t } from './i18n.js?v=1.3.0-20261224-native-1';
+import {deviceDisplayLabel,backupDisplayLabel} from './device-presentation.js?v=1.3.0-20261224-native-1';
+import {escapeHTML as esc, date, bytes, active, kindLabel} from './ui.js?v=1.3.0-20261224-native-1';
+import {deviceAttention} from './task-attention.js?v=1.3.0-20261224-native-1';
+import {isMigrationPackageImport} from './task-history.js?v=1.3.0-20261224-native-1';
 
 export function preparationControls(task, source, target={}) {
   if (!task?.awaitingStart || task.phase !== 'ready' || !active(task)) return '';
@@ -15,4 +15,4 @@ export function preparationControls(task, source, target={}) {
 
 export const taskKindLabel = task => task?.copyOnly ? t("备份后续处理") : isMigrationPackageImport(task) ? t("接回迁移包") : kindLabel(task?.kind);
 
-export const taskStateLabel = (task, label) => task?.copyOnly && active(task) ? t("备份已保存，后续处理中") : task?.awaitingStart && task.phase === 'ready' && active(task) ? t("准备就绪，等待开始") : task?.kind === 'inspect' && task.state === 'archiving' ? t("正在保存统计结果") : deviceAttention(task)?.label || label(task.state);
+export const taskStateLabel = (task, label) => task?.sealing === 'discarding' && active(task) ? t("正在丢弃") : task?.copyOnly && active(task) ? t("备份已保存，后续处理中") : task?.awaitingStart && task.phase === 'ready' && active(task) ? t("准备就绪，等待开始") : task?.kind === 'inspect' && task.state === 'archiving' ? t("正在保存统计结果") : deviceAttention(task)?.label || label(task.state);

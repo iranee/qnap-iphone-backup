@@ -1,17 +1,17 @@
-import {liveNativeMediaURL,readLiveNativeMedia} from './live-native-media.js?v=1.2.0-20261220-native-1';
-import {nativeLiveFolderURL} from './native-api.js?v=1.2.0-20261220-native-1';
-import {decodeNativeImage} from './native-image.js?v=1.2.0-20261220-native-1';
-import {capturePreview} from './preview-cache.js?v=1.2.0-20261220-native-1';
-import {DEVICE_CALLS_PATH,redactDeviceDiagnostics,formatDuration,retentionText} from './diagnostics-view.js?v=1.2.0-20261220-native-1';
-import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
-import {nativePairingPresentation,restoreTargets,restoreTransportAvailable} from './connections.js?v=1.2.0-20261220-native-1';
-import {startConfirmedRestore,restoreSpacePresentation,restoreSubmissionPresentation,restorePasswordIssue} from './restore-start.js?v=1.2.0-20261220-native-1';
-import {encryptionRequest,encryptionUnavailable} from './encryption-view.js?v=1.2.0-20261220-native-1';
-import {nativeOperationMessage,readNativeOperation} from './native-operations.js?v=1.2.0-20261220-native-1';
-import {renderTaskDetails} from './task-view.js?v=1.2.0-20261220-native-1';
-import {canCancelTask} from './backup-model.js?v=1.2.0-20261220-native-1';
-import {active,batteryIcon} from './ui.js?v=1.2.0-20261220-native-1';
-import {searchApps} from './app-search.js?v=1.2.0-20261220-native-1';
+import {liveNativeMediaURL,readLiveNativeMedia} from './live-native-media.js?v=1.3.0-20261224-native-1';
+import {nativeLiveFolderURL} from './native-api.js?v=1.3.0-20261224-native-1';
+import {decodeNativeImage} from './native-image.js?v=1.3.0-20261224-native-1';
+import {capturePreview} from './preview-cache.js?v=1.3.0-20261224-native-1';
+import {DEVICE_CALLS_PATH,redactDeviceDiagnostics,formatDuration,retentionText} from './diagnostics-view.js?v=1.3.0-20261224-native-1';
+import {isIdentityError} from './identity-error.js?v=1.3.0-20261224-native-1';
+import {nativePairingPresentation,restoreTargets,restoreTransportAvailable} from './connections.js?v=1.3.0-20261224-native-1';
+import {startConfirmedRestore,restoreSpacePresentation,restoreSubmissionPresentation,restorePasswordIssue} from './restore-start.js?v=1.3.0-20261224-native-1';
+import {encryptionRequest,encryptionUnavailable} from './encryption-view.js?v=1.3.0-20261224-native-1';
+import {nativeOperationMessage,readNativeOperation} from './native-operations.js?v=1.3.0-20261224-native-1';
+import {renderTaskDetails} from './task-view.js?v=1.3.0-20261224-native-1';
+import {canCancelTask} from './backup-model.js?v=1.3.0-20261224-native-1';
+import {active,batteryIcon} from './ui.js?v=1.3.0-20261224-native-1';
+import {searchApps} from './app-search.js?v=1.3.0-20261224-native-1';
 import {mediaViewer} from './media-viewer.js';
 
 const INFO=[
@@ -1204,7 +1204,7 @@ export function install(ctx){
       let url='';
       try{
         // Keep imports inside the phone region; other more.js blocks are independent.
-        const media=await (appIconModule ||= import('./live-native-media.js?v=1.2.0-20261220-native-1'));
+        const media=await (appIconModule ||= import('./live-native-media.js?v=1.3.0-20261224-native-1'));
         if(signal.aborted||!iconWanted(s,id)||iconsBusy(s))return;
         const blob=await media.readLiveNativeAppIcon(media.liveNativeAppIconURL(s.dev,id),{signal});
         if(signal.aborted||!iconWanted(s,id)||iconsBusy(s))return;

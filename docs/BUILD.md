@@ -46,7 +46,19 @@ cp -R shared/webui source/iphonebackup/internal/app/webui
 
 主程序把网页内嵌进二进制，编译和测试用的是 `source/iphonebackup/internal/app/webui/` 这份镜像，从 `shared/webui/` 复制即可，不需要联网。
 
-iosbackup 里没有改动的 Go 源码、测试、补丁和 `libheif-bundle.js` 已随仓库存放，与上游逐字节相同，清单和 SHA-256 在 `tools/fetch-upstream.json`。日后同步上游新版本时，先更新这份清单，再替换对应文件并重新测试；`tools/fetch-upstream.py` 可以补齐缺失的文件并逐个核对 SHA-256，对不上就停止，已经在位的文件不会被覆盖。
+iosbackup 里没有改动的 Go 源码、测试、补丁和 `libheif-bundle.js` 已随仓库存放，与上游逐字节相同，清单和 SHA-256 在 `tools/fetch-upstream.json`。仓库只存放实际用到的上游文件，`tools/fetch-upstream.py` 的三种用法也都只处理清单里列出的文件。
+
+```sh
+# 核对清单里的文件，缺的按清单补齐，与清单不符的只报告不覆盖
+python3 tools/fetch-upstream.py
+# 同步到上游新版本：先预览，确认后加 --apply
+python3 tools/fetch-upstream.py update iosbackup <完整提交号> <版本号>
+python3 tools/fetch-upstream.py update iosbackup <完整提交号> <版本号> --apply
+# 把新放进仓库、与上游当前版本相同的文件登记进清单
+python3 tools/fetch-upstream.py add iosbackup source/iphonebackup/<上游路径>
+```
+
+同步时，上游改过而本地没动的文件换成新版。本地改过的文件不覆盖，移出清单并列出来等手工合并。上游已经删除的文件保留在本地，也移出清单。上游新增的文件不会自动取回，要用哪个就放进仓库后用 `add` 登记。已经下载好压缩包或解开了目录时，加 `--from <路径>` 就不用联网。同步之后要重新测试。
 
 后面三步都要先做完这一步。
 
@@ -62,7 +74,7 @@ go build -trimpath \
   -ldflags "-s -w \
     -X iphonebackup/internal/buildinfo.Version=<版本号> \
     -X iphonebackup/internal/buildinfo.BuildDate=<YYYY-MM-DD> \
-    -X iphonebackup/internal/buildinfo.Commit=2d9631b408a3217cbb388bee7e22fb9d5d43f88a \
+    -X iphonebackup/internal/buildinfo.Commit=3faf5b9b95384a151ea818b5849ec7e1275e9019 \
     -X iphonebackup/internal/buildinfo.Description=QNAP-x86_64-static-build" \
   -o ../../x86_64/bin/iphonebackup ./cmd/iphonebackup
 
@@ -156,12 +168,12 @@ QDK_HOST_BIN=<qpkg_encrypt 所在目录的绝对路径> sh build.sh
 
 | 项目 | 上游地址 | 固定版本 | 许可 | 本仓库里与它有关的内容 |
 | --- | --- | --- | --- | --- |
-| iosbackup（本项目的基础） | https://github.com/razeencheng/iosbackup | v1.5.7，提交 `2d9631b408a3217cbb388bee7e22fb9d5d43f88a` | AGPL-3.0-only | `source/iphonebackup/`：在它之上修改和新增的 Go 程序，没有改动的文件也随仓库存放；修改说明见 `source/iphonebackup/QNAP-MODIFICATIONS.txt` |
+| iosbackup（本项目的基础） | https://github.com/razeencheng/iosbackup | v1.6.1，提交 `3faf5b9b95384a151ea818b5849ec7e1275e9019` | AGPL-3.0-only | `source/iphonebackup/`：在它之上修改和新增的 Go 程序，没有改动的文件也随仓库存放；修改说明见 `source/iphonebackup/QNAP-MODIFICATIONS.txt` |
 | libplist | https://github.com/libimobiledevice/libplist | 提交 `32428abacb909988e8e960a8845a6430b17b6a60` | LGPL-2.1-or-later | 无 |
-| libimobiledevice-glue | https://github.com/libimobiledevice/libimobiledevice-glue | 提交 `da770a7687f35fbb981db4d7b47b1b032cd5c2c7` | LGPL-2.1 | 无 |
+| libimobiledevice-glue | https://github.com/libimobiledevice/libimobiledevice-glue | 提交 `da770a7687f35fbb981db4d7b47b1b032cd5c2c7` | LGPL-2.1 | 1 个补丁，在 `source/iphonebackup/third_party/patches/libimobiledevice-glue/`，是 iosbackup 原有的 |
 | libusbmuxd | https://github.com/libimobiledevice/libusbmuxd | 提交 `93eb168bf6b07472d17781328c21df0c60300524` | LGPL-2.1 | 无 |
 | libtatsu | https://github.com/libimobiledevice/libtatsu | 提交 `60a39f36d719344360ec2e87563ed43f61f0530f` | LGPL-2.1 | 无 |
-| libimobiledevice | https://github.com/libimobiledevice/libimobiledevice | 提交 `fa0f79190142bc309307967c058f89c1b36eb6b8` | LGPL-2.1 | 7 个补丁，在 `source/iphonebackup/third_party/patches/libimobiledevice/`，其中 2 个是 iosbackup 原有的 |
+| libimobiledevice | https://github.com/libimobiledevice/libimobiledevice | 提交 `9d5151f2200f7cc52a2c243df30106b71dfca429` | LGPL-2.1 | 9 个补丁，在 `source/iphonebackup/third_party/patches/libimobiledevice/`，其中 4 个是 iosbackup 原有的 |
 | libgeneral | https://github.com/tihmstar/libgeneral | 提交 `81e4636784f1bc3fda6a90911fc15bf529975577` | LGPL-2.1 | 无 |
 | libusb | https://github.com/libusb/libusb | v1.0.26 | LGPL-2.1-or-later | 无 |
 | usbmuxd | https://github.com/libimobiledevice/usbmuxd | 提交 `79c8b38d1488a6b07e1e68f39d8caec3f1a45622` | GPL-2.0 或 GPL-3.0 | `source/iphonebackup/tools/native-usbmuxd/`：5 个改过的文件和 4 个新写的文件，编译时盖在上游源码上 |

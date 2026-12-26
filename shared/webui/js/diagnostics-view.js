@@ -1,10 +1,10 @@
-import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
-import { t, ht, getLocale } from './i18n.js?v=1.2.0-20261220-native-1';
-import { bytes, escapeHTML as esc, stateLabel } from './ui.js?v=1.2.0-20261220-native-1';
-import { taskKindLabel, taskStateLabel } from './prepared-view.js?v=1.2.0-20261220-native-1';
-import { renderTaskDetails } from './task-view.js?v=1.2.0-20261220-native-1';
-import { serverMessage } from './server-message.js?v=1.2.0-20261220-native-1';
-import { deviceModelName } from './device-models.js?v=1.2.0-20261220-native-1';
+import {isIdentityError} from './identity-error.js?v=1.3.0-20261224-native-1';
+import { t, ht, getLocale } from './i18n.js?v=1.3.0-20261224-native-1';
+import { bytes, escapeHTML as esc, stateLabel } from './ui.js?v=1.3.0-20261224-native-1';
+import { taskKindLabel, taskStateLabel } from './prepared-view.js?v=1.3.0-20261224-native-1';
+import { renderTaskDetails } from './task-view.js?v=1.3.0-20261224-native-1';
+import { serverMessage } from './server-message.js?v=1.3.0-20261224-native-1';
+import { deviceModelName } from './device-models.js?v=1.3.0-20261224-native-1';
 
 const validTask = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
 const validDevice = value => typeof value === 'string' && /^device-[a-f0-9]{16}$/.test(value);

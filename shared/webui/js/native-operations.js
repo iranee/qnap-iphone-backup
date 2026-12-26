@@ -1,6 +1,6 @@
-import { $, escapeHTML as esc, dialog, dialogVersion, dialogError, showDialogError, closeDialog, toast } from './ui.js?v=1.2.0-20261220-native-1';
-import { ht, t } from './i18n.js?v=1.2.0-20261220-native-1';
-import { nativeOperation } from './native-api.js?v=1.2.0-20261220-native-1';
+import { $, escapeHTML as esc, dialog, dialogVersion, dialogError, showDialogError, closeDialog, toast } from './ui.js?v=1.3.0-20261224-native-1';
+import { ht, t } from './i18n.js?v=1.3.0-20261224-native-1';
+import { nativeOperation } from './native-api.js?v=1.3.0-20261224-native-1';
 
 const showDialog = (html, options) => {
   closeDialog(); dialog(`<div data-native-operations-dialog>${html}</div>`, options);

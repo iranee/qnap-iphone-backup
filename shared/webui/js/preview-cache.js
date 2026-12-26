@@ -1,4 +1,4 @@
-import {APIError} from './native-api.js?v=1.2.0-20261220-native-1';
+import {APIError} from './native-api.js?v=1.3.0-20261224-native-1';
 
 const maxThumbnail = 256 * 1024;
 

@@ -1,17 +1,17 @@
-import {active} from './ui.js?v=1.2.0-20261220-native-1';
-import {canCancelTask} from './backup-model.js?v=1.2.0-20261220-native-1';
-import {backupCancelWarning} from './backup-handoff.js?v=1.2.0-20261220-native-1';
-import {canPairNative,canRetryWireless,nativePairingPresentation,wifiPresentation} from './connections.js?v=1.2.0-20261220-native-1';
-import {isIdentityError} from './identity-error.js?v=1.2.0-20261220-native-1';
-import {policyProgressBrief} from './task-view.js?v=1.2.0-20261220-native-1';
-import {CONNECTION_MODES,connectionModeValue,connectionModeLabel} from './settings-view.js?v=1.2.0-20261220-native-1';
+import {active} from './ui.js?v=1.3.0-20261224-native-1';
+import {canCancelTask} from './backup-model.js?v=1.3.0-20261224-native-1';
+import {backupCancelWarning} from './backup-handoff.js?v=1.3.0-20261224-native-1';
+import {canPairNative,canRetryWireless,nativePairingPresentation,wifiPresentation} from './connections.js?v=1.3.0-20261224-native-1';
+import {isIdentityError} from './identity-error.js?v=1.3.0-20261224-native-1';
+import {policyProgressBrief,sealingProgressBrief,sealingStep,sealingLead} from './task-view.js?v=1.3.0-20261224-native-1';
+import {CONNECTION_MODES,connectionModeValue,connectionModeLabel} from './settings-view.js?v=1.3.0-20261224-native-1';
 
 // Renderers are read-only. Call refreshPolicy after loading settings/applying a
 // policy; use policyState().disabled for both keep and mode admission/rendering.
 export function installWorkflow(ctx){
   const {S,P,A,OPEN,enc,esc,t,T,row,grp,note,meter,cur,cfg,go,draw,toast,sheet,shut,fail,api,mutate}=ctx;
   const pending=new Map(),holds=new Map(),policies=new Map(),connections=new Map(),settingsReads=new Map();
-  const timers=new Set();let epoch=0,disposed=false,policyTimer=null;
+  const timers=new Set();let epoch=0,disposed=false,policyTimer=null,sealingTimer=null;
   const errorText=e=>e?.code==='aborted'?t('请求超时，请重新读取状态；不要重复提交操作。'):e?.message||t('请稍后重试。');
   const path=id=>`devices/${enc(id)}`;
   const device=id=>S.devices.find(d=>d.id===id);
@@ -19,7 +19,9 @@ export function installWorkflow(ctx){
   const generation=()=>typeof ctx.identityGeneration==='function'?ctx.identityGeneration():S.identityGeneration;
   const identity=()=>{const user=S.user,id=user?.id,gen=generation(),token=epoch;return ()=>!disposed&&!!user&&S.user===user&&S.user?.id===id&&generation()===gen&&epoch===token};
   const visible=(same,view)=>same()&&S.dev===view;
-  const isBusy=id=>S.busy===true||S.tasks.some(k=>k.deviceId===id&&active(k))||device(id)?.backingUp===true||device(id)?.native?.backing_up===true;
+  // 与后端一致：整理保存在排队、进行、暂停中、丢弃中时设备算忙。已暂停、失败、数据可疑不算在跑。
+  const sealingRunning=['queued','running','stopping','discarding'];
+  const isBusy=id=>S.busy===true||S.tasks.some(k=>k.deviceId===id&&active(k))||device(id)?.backingUp===true||device(id)?.native?.backing_up===true||sealingRunning.includes(device(id)?.sealing?.state);
   const pendingFor=id=>[...pending.keys()].some(k=>k.endsWith(':'+id));
   const execute=fn=>{const same=identity();return Promise.resolve().then(fn).catch(e=>{if(!same())return;if(isIdentityError(e))reset();fail(e)})};
   const button=(action,label,enabled=true)=>`<button type="button" class="bt g" data-a="${esc(action)}"${enabled?'':' disabled'}>${T(label)}</button>`;
@@ -238,6 +240,116 @@ export function installWorkflow(ctx){
     }
   }
 
+  // 整理保存：只显示后端给出的状态和计数。按钮以后端的 can_pause、can_retry、can_discard 为准，
+  // 界面不替后端推断哪些操作可行。进度没有总量，所以没有百分比。
+  const sealingOf=id=>device(id)?.sealing||null;
+  const sealingKey=id=>'sealing:'+id;
+  const sealingFingerprint=s=>JSON.stringify([s?.workId||'',s?.state||'']);
+  const sealingReasons={'api.history_capacity':'存储空间不足。清理出空间后重试。','api.history_storage_permission':'备份目录没有写入权限。检查共享文件夹权限后重试。','api.history_unavailable':'历史存储暂时无法访问。确认存储已挂载后重试。'};
+  const sealingErrors={'api.history_pending_work':'上一次备份还没有整理保存完。请先在设备概览里继续或处理它，然后再试。','api.history_sealing_writeback_failed':'整理保存时磁盘写入出错，这份数据可能不完整。请丢弃它，检查磁盘和剩余空间后重新备份。','api.history_sealing_paused':'整理保存已暂停。点“继续”即可接着做。','api.history_sealing_not_discardable':'这次备份现在不能丢弃。只有整理保存失败之后才能丢弃，请刷新后查看当前状态。'};
+  // 这四个错误码的说法由接口契约固定，界面按错误码显示同一句话。
+  const sealingError=e=>{
+    const code=typeof e?.code==='string'?e.code.startsWith('api.')?e.code:'api.'+e.code:'';
+    if(!isIdentityError(e)&&Object.hasOwn(sealingErrors,code))e.message=t(sealingErrors[code]);
+    return e;
+  };
+  const sealingChanged=()=>new Error(t('整理保存的状态已变化，请刷新后再操作。'));
+  function sealingStatus(id=S.dev){
+    const s=sealingOf(id);if(!s)return '';
+    const brief=sealingProgressBrief(s),step=sealingStep(s),busy=pendingFor(id);
+    const fields=[row(T('当前步骤'),{v:esc(brief.label)})];
+    if(brief.facts.length)fields.push(row(T('处理进度'),{v:esc(brief.facts.join(' · '))}));
+    if(s.state==='failed')fields.push(row(T('没完成的原因'),{s:Object.hasOwn(sealingReasons,s.errorCode)?T(sealingReasons[s.errorCode]):T('原因未能识别。可以先重试一次，仍然失败请查看日志。')+(s.errorCode?' '+esc(s.errorCode):''),c:'workflow-reason'}));
+    const detail=step==='publishing'?'这一步很快，不能暂停。':['queued','running'].includes(s.state)?'这一步在 NAS 上进行，不需要连着手机，可以离开此页。完成后才能开始下一次备份。':s.state==='paused'?'点“继续”会从停下的地方接着做。NAS 重启后也会自动继续。完成前不能开始新的备份。':s.state==='failed'?'请按上面的原因处理后点“重试”。不想保留这次备份的话可以丢弃。':s.state==='data_suspect'?'请丢弃这份数据，检查磁盘健康和剩余空间后重新备份。':'';
+    const more=s.pendingCount>1?esc(t('这台设备还有 {0} 次备份在等待整理保存。',s.pendingCount-1)):'';
+    const actions=[];
+    if(['queued','running'].includes(s.state)&&step!=='publishing')actions.push(button('sealingPause:'+id,'暂停',s.canPause&&!busy));
+    if(s.state==='paused')actions.push(button('sealingResume:'+id,'继续',s.canRetry&&!busy));
+    if(s.state==='failed')actions.push(button('sealingRetry:'+id,'重试',s.canRetry&&!busy));
+    if(['failed','data_suspect'].includes(s.state))actions.push(button('sealingDiscard:'+id,'丢弃',s.canDiscard&&!busy));
+    // 一排最多两个按钮，手机上才不会挤到换行。只有没有别的操作可点时才给“刷新”。
+    if(!actions.length)actions.push(button('sealingRefresh:'+id,'刷新',!busy));
+    return `<section class="workflow-status" role="status" aria-live="polite"><div class="cd"><p class="workflow-lead">${esc(sealingLead(s))}</p>${brief.indeterminate?meter(brief):''}${grp(fields)}${detail?`<p class="workflow-detail">${T(detail)}</p>`:''}${more?`<p class="workflow-detail">${more}</p>`:''}<div class="workflow-actions workflow-actions-row">${actions.join('')}</div></div></section>`;
+  }
+  // 后端在 202 里返回新的状态，先用它更新界面，再重读设备和任务。
+  function sealingAccepted(id,result){
+    const d=device(id);if(d&&result?.operation)d.sealing=result.operation;
+  }
+  async function sealingReload(id,same,quiet=true){
+    try{await readDevice(id,same);await readTasks(same)}
+    catch(e){if(isIdentityError(e)||!quiet)throw e;return false}
+    return true;
+  }
+  function sealingSubmit(id,ready,route,body){
+    const s=sealingOf(id);if(!selected(id)||!s||!ready(s)||pendingFor(id))return;
+    const key=sealingKey(id),token={};
+    return execute(async()=>{
+      const same=identity();if(!same())return;
+      pending.set(key,token);repaint();
+      try{
+        let result;
+        // 被后端拒绝时状态多半已经变了，先重读一次再报错，按钮才会跟上实际状态。
+        try{result=await mutate(`${path(id)}/${route}`,body(s))}catch(e){if(same()&&!isIdentityError(e))await sealingReload(id,same);throw sealingError(e)}
+        if(!same())return;
+        sealingAccepted(id,result);repaint();
+        await sealingReload(id,same);
+      }finally{if(pending.get(key)===token)pending.delete(key);repaint()}
+    });
+  }
+  A.sealingPause=(id=S.dev)=>sealingSubmit(id,s=>['queued','running'].includes(s.state)&&sealingStep(s)!=='publishing'&&s.canPause,'sealing-pause',s=>({attemptId:s.attemptId}));
+  A.sealingResume=(id=S.dev)=>sealingSubmit(id,s=>s.state==='paused'&&s.canRetry,'sealing-retry',s=>({workId:s.workId}));
+  A.sealingRetry=(id=S.dev)=>sealingSubmit(id,s=>s.state==='failed'&&s.canRetry,'sealing-retry',s=>({workId:s.workId}));
+  A.sealingRefresh=id=>execute(async()=>{
+    id=id||S.dev;const same=identity();if(!same()||!selected(id))return;
+    if(S.st.at(-1)?.n==='workflowSealing')return pollSealing(id,same,false);
+    await sealingReload(id,same,false);if(same())repaint();
+  });
+  A.sealingDiscard=(id=S.dev)=>{
+    const s=sealingOf(id);if(!selected(id)||!s||!['failed','data_suspect'].includes(s.state)||!s.canDiscard||pendingFor(id))return;
+    const key=sealingKey(id),token={},signature=sealingFingerprint(s);
+    return execute(async()=>{
+      const same=identity();if(!same())return;
+      // 弹层要说清这台设备还有没有别的备份。读不到数量时按“没有”显示。
+      let kept=0;pending.set(key,token);repaint();
+      try{
+        const data=await refreshPolicy(id,same);
+        if(Array.isArray(data?.points))kept=data.points.filter(point=>point?.state==='normal').length;
+      }catch(e){if(isIdentityError(e))throw e}
+      finally{if(pending.get(key)===token)pending.delete(key);repaint()}
+      if(!same()||!selected(id))return;
+      if(sealingFingerprint(sealingOf(id))!==signature){toast(T('整理保存的状态已变化，请刷新后再操作。'));return}
+      confirm({id,title:t('丢弃这次备份？'),label:t('丢弃'),danger:true,
+        detail:`<p>${T('将删除这次已经传到 NAS、但还没有保存成功的备份数据。删除后无法恢复。')}</p><p>${kept>0?esc(t('这台设备之前保存的 {0} 个历史备份不受影响。',kept)):T('这台设备目前没有其它已保存的备份。丢弃后 NAS 上将没有这台手机的备份，请尽快重新备份。')}</p>`,
+        check:()=>selected(id),action:async box=>{
+          if(sealingFingerprint(sealingOf(id))!==signature)throw sealingChanged();
+          const fresh=await readDevice(id,box.same);if(!box.current())return;
+          if(fresh?.sealing?.canDiscard!==true||sealingFingerprint(fresh.sealing)!==signature)throw sealingChanged();
+          let result;
+          try{result=await mutate(`${path(id)}/sealing-discard`,{workId:fresh.sealing.workId})}catch(e){throw sealingError(e)}
+          if(!box.same())return;
+          sealingAccepted(id,result);
+          if(box.current())box.close();
+          await sealingReload(id,box.same);if(box.same())repaint();
+        }});
+    });
+  };
+  P.workflowSealing=()=>[t('整理保存'),sealingStatus()||`<section class="workflow-status" role="status" aria-live="polite"><div class="cd"><p class="workflow-lead">${T('这台设备没有等待整理保存的备份。')}</p><div class="workflow-actions">${button('sealingRefresh:'+(S.dev||''),'刷新',!pendingFor(S.dev))}</div></div></section>`,{back:t(({tasks:'任务',alltasks:'全部任务'})[S.st.at(-2)?.n]||'概览')}];
+  OPEN.workflowSealing=async(id=S.dev)=>{id=id||S.dev;const same=identity();if(!same()||!id)return;go('workflowSealing',undefined,id);await pollSealing(id,same)};
+  if(ctx.RESUME)ctx.RESUME.workflowSealing=()=>pollSealing(S.dev,identity());
+  // 每秒重读一次，离开这一页就停。读取失败不弹窗，稍后再试。
+  async function pollSealing(id,same,quiet=true){
+    const shown=()=>visible(same,id)&&S.st.at(-1)?.n==='workflowSealing';
+    if(!shown())return;
+    cancelTimer(sealingTimer);sealingTimer=null;
+    let read=false,failure=null;
+    try{read=await sealingReload(id,same,quiet)}catch(e){if(isIdentityError(e))throw e;failure=e}
+    if(shown()){
+      repaint();
+      if(!read||sealingRunning.includes(sealingOf(id)?.state)){cancelTimer(sealingTimer);sealingTimer=later(()=>pollSealing(id,same),read?1000:5000)}
+    }
+    if(failure)throw failure;
+  }
+
   function connectionStatus(d=cur()){
     if(!d?.native)return '';
     const value=connections.get(d.id),pair=nativePairingPresentation(d,value?.action==='pair'&&value?.accepted),wifi=wifiPresentation(d,S.status);
@@ -364,7 +476,7 @@ export function installWorkflow(ctx){
         if(box.current()){box.close();toast(T('还原开关已保存。'))}repaint();
       }});
   });
-  function reset(){epoch++;for(const timer of timers)clearTimeout(timer);timers.clear();policyTimer=null;pending.clear();holds.clear();policies.clear();connections.clear();settingsReads.clear()}
+  function reset(){epoch++;for(const timer of timers)clearTimeout(timer);timers.clear();policyTimer=null;sealingTimer=null;pending.clear();holds.clear();policies.clear();connections.clear();settingsReads.clear()}
   function dispose(){reset();disposed=true}
-  return {holdStatus,policyStatus,policyState,refreshPolicy,connectionStatus,connectionModeLabel,restoreStatus,reset,dispose};
+  return {holdStatus,policyStatus,policyState,refreshPolicy,sealingStatus,connectionStatus,connectionModeLabel,restoreStatus,reset,dispose};
 }

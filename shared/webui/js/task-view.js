@@ -1,11 +1,11 @@
-import {backupConnectionNoticeHTML,renderWirelessDiagnostics,backupFailureOrigin,backupIsLocalCleanup} from './backup-handoff.js?v=1.2.0-20261220-native-1';
-import { serverMessage } from './server-message.js?v=1.2.0-20261220-native-1';
-import { getLocale, ht, t } from './i18n.js?v=1.2.0-20261220-native-1';
-import {escapeHTML as esc,bytes,kindLabel,stateLabel,active,icon} from './ui.js?v=1.2.0-20261220-native-1';
-import {taskStateLabel,taskKindLabel} from './prepared-view.js?v=1.2.0-20261220-native-1';
-import {copyPreparationTask,canCancelTask,nextIncrementalPreparation} from './backup-model.js?v=1.2.0-20261220-native-1';
-import {deviceAttention,deviceAttentionHTML} from './task-attention.js?v=1.2.0-20261220-native-1';
-import {isMigrationPackageImport} from './task-history.js?v=1.2.0-20261220-native-1';
+import {backupConnectionNoticeHTML,renderWirelessDiagnostics,backupFailureOrigin,backupIsLocalCleanup} from './backup-handoff.js?v=1.3.0-20261224-native-1';
+import { serverMessage } from './server-message.js?v=1.3.0-20261224-native-1';
+import { getLocale, ht, t } from './i18n.js?v=1.3.0-20261224-native-1';
+import {escapeHTML as esc,bytes,kindLabel,stateLabel,active,icon} from './ui.js?v=1.3.0-20261224-native-1';
+import {taskStateLabel,taskKindLabel} from './prepared-view.js?v=1.3.0-20261224-native-1';
+import {copyPreparationTask,canCancelTask,nextIncrementalPreparation} from './backup-model.js?v=1.3.0-20261224-native-1';
+import {deviceAttention,deviceAttentionHTML} from './task-attention.js?v=1.3.0-20261224-native-1';
+import {isMigrationPackageImport} from './task-history.js?v=1.3.0-20261224-native-1';
 
 const names={maintaining:t("回收旧数据与检查仓库"),queued:t("等待执行"),indexing:t("分析备份内容"),preflight:t("检查身份、设备与目录"),preparing:t("准备独立工作区"),extracting:t("读取并校验历史版本"),checking:t("再次核对目标条件"),connecting:t("启动设备服务与协议"),transferring:t("传输手机数据"),restoring:t("写入并应用还原数据"),verifying:t("校验备份完成标记"),archiving:t("保存并校验备份"),exporting:t("生成标准备份文件"),finalizing:t("等待设备完成与结果确认"),complete:t("完成"),engine:t("设备引擎执行（旧记录）")};
 const plans={otherinspect:['preflight','indexing','complete'],maintenance:['preflight','maintaining','complete'],appscan:['preflight','indexing','complete'],inspect:['preflight','extracting','indexing','complete'],backup:['preflight','connecting','snapshot_preparing','transferring','verifying','archiving','complete'],restore:['preflight','extracting','checking','connecting','restoring','finalizing','complete'],export:['preflight','extracting','exporting','complete']};
@@ -57,6 +57,9 @@ export function nativeTaskMessage(task){
   'api.device_disconnected':t("设备连接已断开，请重新连接后重试。"),
   'api.storage_unavailable':t("存储不可用，请检查剩余空间与目录写入权限。"),
   'api.device_locked':t("请解锁手机后重新备份。"),
+  'api.backup_trust_session_failed':t("NAS 没能和手机建立受信任的连接，请解锁手机后重试，仍然失败时请通过 USB 重新配对并在手机上点“信任”。"),
+  'api.backup_service_unavailable':t("NAS 没能连上手机的备份服务，请解锁手机并保持亮屏后重试，仍然失败时请重启手机。"),
+  'api.backup_handshake_incomplete':t("手机的备份服务没有完成握手，请重新连接手机后重试，仍然失败时请重启手机。"),
   'api.backup_failed':t("任务未完成"),
   'api.backup_cancelled':t("任务已停止"),
   'api.backup_stopped_by_user':t("任务已取消")
@@ -453,6 +456,25 @@ export function policyProgressBrief(policy){
  const percent=local.phase==='copying'&&measured&&local.total_bytes>0?Math.min(100,Math.floor(local.bytes*100/local.total_bytes)):null;
  return {percent,indeterminate:percent===null,label,facts};
 }
+// 整理保存：后端只给计数，没有总量，所以这里不推算百分比，也不估计剩余时间。
+const sealingSteps={queued:"等待中",preparing:"准备",syncing:"写入磁盘",verifying:"核对文件",publishing:"登记",stopping:"正在暂停",paused:"已暂停",failed:"未完成",data_suspect:"数据可能不完整",discarding:"正在丢弃"};
+const sealingLeads={queued:"手机上的数据已经传完，正在等待整理保存。",preparing:"正在准备整理保存这次备份。",syncing:"正在把这次备份写入磁盘。",verifying:"正在核对这次备份的文件。",publishing:"即将完成，正在登记为历史备份。",stopping:"正在暂停，写完手头的文件就会停下。",paused:"整理保存已暂停，传完的数据都还在。",failed:"整理保存没有完成，传完的数据还在 NAS 上。",data_suspect:"整理保存时磁盘写入出错，这份数据可能不完整。",discarding:"正在丢弃这次没有保存成功的备份。"};
+export function sealingStep(sealing){
+ if(sealing?.state!=='running')return typeof sealing?.state==='string'?sealing.state:'';
+ return ['syncing','verifying','publishing'].includes(sealing.phase)?sealing.phase:'preparing';
+}
+export function sealingLead(sealing){const step=sealingStep(sealing);return Object.hasOwn(sealingLeads,step)?t(sealingLeads[step]):'';}
+export function sealingProgressBrief(sealing){
+ const counted=value=>Number.isSafeInteger(value)&&value>0,step=sealingStep(sealing),facts=[];
+ if(counted(sealing?.scannedFiles))facts.push(t("已核对 {0} 个文件",sealing.scannedFiles.toLocaleString(getLocale())));
+ if(counted(sealing?.bytes))facts.push(t("已写入 {0}",bytes(sealing.bytes)));
+ return {percent:null,indeterminate:sealing?.state==='running'&&step!=='publishing',label:Object.hasOwn(sealingSteps,step)?t(sealingSteps[step]):'',facts};
+}
+function renderSealingProgress(task,sealing,compact){
+ const brief=sealingProgressBrief(sealing),title=t("整理保存"),tone=task.state==='failed'?'failed':'running';
+ const facts=brief.facts.map(text=>`<span>${esc(text)}</span>`);
+ return `<section class="tk-task-progress tk-native-progress ${tone}${compact?' compact':''}" data-native-progress="${esc(task.id)}" data-progress-scope="history" data-progress-state="${esc(task.state)}"><div class="tk-task-progress-heading"><strong>${esc(title)}</strong><span></span></div><div class="tk-task-progress-track unmeasured${brief.indeterminate?' indeterminate':''}" role="progressbar" aria-label="${esc(title)}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="${esc(brief.label)}"><span style="width:${brief.indeterminate?24:0}%"></span></div>${brief.label?`<div class="tk-workflow-current"><strong>${esc(brief.label)}</strong></div>`:''}${facts.length?`<div class="tk-task-metrics">${facts.join('')}</div>`:''}</section>`;
+}
 function renderNativeTaskProgress(task,compact,now){
  const progress=task.nativeProgress||{},p=taskPresentation(task);
  if(progress.scope==='check'&&task.state==='succeeded')p.percent=100;
@@ -469,7 +491,8 @@ function renderNativeTaskProgress(task,compact,now){
  const note=task.kind==='restore'?nativeRestoreNote():progress.scope==='local'?t("这里只统计 NAS 本地处理，不代表手机数据传输。"):progress.scope==='check'?t(task.state==='succeeded'?"备份校验已完成，未向手机写入数据。":p.terminal?"备份校验未完成，未向手机写入数据。":"正在检查 NAS 上的备份，不会向手机写入数据。"):'';
  return `<section class="tk-task-progress tk-native-progress ${tone}${compact?' compact':''}" data-native-progress="${esc(task.id)}" data-progress-scope="${esc(progress.scope||'unknown')}" data-progress-state="${esc(task.state)}"><div class="tk-task-progress-heading"><strong>${esc(title)}</strong><span>${measured?`${Math.round(p.percent)}%`:''}</span></div><div class="tk-task-progress-track${measured?'':' unmeasured'}${indeterminate?' indeterminate':''}" role="progressbar" aria-label="${esc(title)}" aria-valuemin="0" aria-valuemax="100"${measured?` aria-valuenow="${p.percent}"`:''} aria-valuetext="${esc(measured?`${status} · ${Math.round(p.percent)}%`:status)}"><span style="width:${measured?p.percent:indeterminate?24:0}%"></span></div>${status&&status!==title?`<div class="tk-workflow-current"><strong>${esc(status)}</strong></div>`:''}${facts.length?`<div class="tk-task-metrics">${facts.join('')}</div>`:''}${estimate.note&&(!compact||!estimate.label&&task.durationReference?.seconds>0)?`<p data-native-estimate-note>${esc(estimate.note)}</p>`:''}${!compact&&note?`<p>${esc(note)}</p>`:''}</section>`;
 }
-export function renderTaskProgress(task,{compact=false,now=Date.now()}={}){
+export function renderTaskProgress(task,{compact=false,now=Date.now(),sealing=null}={}){
+ if(task.sealing&&sealing)return renderSealingProgress(task,sealing,compact);
  if(task.native)return renderNativeTaskProgress(task,compact,now);
  if(task.kind==='migration-export')return renderMigrationExportProgress(task,compact);
  if(inventoryTask(task)||task.kind==='verifybackup')return renderInventoryProgress(task,taskPresentation(task),compact);
@@ -697,13 +720,15 @@ export function renderTaskDetails(task,{deviceName='',sourceName='',sourceTime='
  if(Number.isFinite(task.doneBytes))metrics+=`<span>${ht("已处理 {0}{1}", esc(bytes(task.doneBytes)), Number.isFinite(task.totalBytes)&&task.totalBytes>0?` / ${esc(bytes(task.totalBytes))}`:'')}</span>`;if(Number.isFinite(task.doneFiles))metrics+=`<span>${ht("{0}{1} 个文件", task.doneFiles.toLocaleString(getLocale()), Number.isFinite(task.totalFiles)&&task.totalFiles>0?` / ${task.totalFiles.toLocaleString(getLocale())}`:'')}</span>`;
  }
  const requiresEncryption=requiresEncryptedBackup(task);
- const failure=backupAuthorizationFailure(task,requiresEncryption);const reason=failure?.message||task.message||t("任务未完成");
+ const failure=backupAuthorizationFailure(task,requiresEncryption);
+ const sealingReason=task.sealing&&currentDevice&&currentDevice.id===task.deviceId?sealingLead(currentDevice.sealing):'';
+ const reason=sealingReason||failure?.message||task.message||t("任务未完成");
  const encryptionAction=!readOnly&&requiresEncryption&&task.id&&task.deviceId
   ?`<div class="tk-task-bottom-actions"><button type="button" class="tk-button primary" data-encryption-task="${esc(task.id)}" data-encryption-device="${esc(task.deviceId)}">${ht("设置备份密码")}</button></div>`:'';
  const origin=backupFailureOrigin(task)&&(backupIsLocalCleanup(task)||!active(task))?`<p class="tk-task-guidance">${esc(t("实际失败位置：{0}；后续检查属于本地收尾。",phaseLabel(task,task.failureOrigin.phase)))}</p>`:'';
  const storageRisk=p.failed&&task.native&&task.kind==='backup'&&task.storageMode!=='history'?t("本次备份未完成。若直接更新了当前目录，该目录可能暂时无法还原；请重新备份并校验，不能仅凭过去的成功记录判断当前目录完整。"):'';
- const next=p.failed?[(task.canResumeBackup?t("手机数据已保留。可以在 NAS 上继续保存，手机可离线。"):taskRetryGuidance(task,failure)),storageRisk].filter(Boolean).join(' '):'';
- const fault=p.failed?`<section class="tk-task-failure"><strong>${task.state==='cancelled'?t("任务已取消"):task.state==='paused'?t("任务已暂停"):t("任务未完成")}</strong><p role="status">${esc(serverMessage(reason))}</p><p class="tk-task-guidance">${esc(next)}</p>${failure?`<div class="tk-error-codes"><span>${ht("诊断：{0}", esc(failure.code))}</span>${Number.isInteger(failure.exitCode)?`<span>${ht("进程退出码：{0}", failure.exitCode)}</span>`:''}${Number.isInteger(failure.engineCode)?`<span>${ht("设备错误码：{0}", failure.engineCode)}</span>`:''}</div>${renderProcessDiagnostic(failure.process)}${failure.validationStep?`<p>${ht("本地校验失败步骤：{0}",esc(failure.validationStep))}</p>`:''}`:''}${encryptionAction}</section>`:'';
+ const next=p.failed&&!sealingReason?[(task.canResumeBackup?t("手机数据已保留。可以在 NAS 上继续保存，手机可离线。"):taskRetryGuidance(task,failure)),storageRisk].filter(Boolean).join(' '):'';
+ const fault=p.failed?`<section class="tk-task-failure"><strong>${task.state==='cancelled'?t("任务已取消"):task.state==='paused'?t("任务已暂停"):t("任务未完成")}</strong><p role="status">${esc(serverMessage(reason))}</p>${sealingReason?'':`<p class="tk-task-guidance">${esc(next)}</p>`}${failure?`<div class="tk-error-codes"><span>${ht("诊断：{0}", esc(failure.code))}</span>${Number.isInteger(failure.exitCode)?`<span>${ht("进程退出码：{0}", failure.exitCode)}</span>`:''}${Number.isInteger(failure.engineCode)?`<span>${ht("设备错误码：{0}", failure.engineCode)}</span>`:''}</div>${renderProcessDiagnostic(failure.process)}${failure.validationStep?`<p>${ht("本地校验失败步骤：{0}",esc(failure.validationStep))}</p>`:''}`:''}${encryptionAction}</section>`:'';
  let progress=finishing;
  if(!progress){
   if(task.native&&task.kind==='restore'&&p.terminal){
@@ -712,7 +737,7 @@ export function renderTaskDetails(task,{deviceName='',sourceName='',sourceTime='
   }else if(task.native&&task.kind==='backup'&&p.terminal){
    const transferMetrics=nativeTransferMetrics(task),localMetrics=nativeLocalMetrics(task);
    progress=(transferMetrics.length?`<div class="tk-task-metrics" data-native-transfer-summary>${transferMetrics.map(text=>`<span>${esc(text)}</span>`).join('')}</div>`:'')+(localMetrics.length?`<div class="tk-task-metrics">${localMetrics.map(text=>`<span>${esc(text)}</span>`).join('')}</div><p class="tk-task-result">${ht("这里只统计 NAS 本地处理，不代表手机数据传输。")}</p>`:'');
-  }else progress=renderTaskProgress(task,{now});
+  }else progress=renderTaskProgress(task,{now,sealing:currentDevice&&currentDevice.id===task.deviceId?currentDevice.sealing:null});
  }
  // 原生任务只有一行“当前阶段”时，执行过程与上方状态重复，不再单列；还原没有独立的日志来源，无日志时不显示空日志区。
  const process=task.native&&p.plan.length<2?'':`<details class="tk-task-logs tk-task-process" data-task-section="process"><summary>${ht("执行过程")}</summary><ol class="tk-task-stages">${rows}</ol></details>`;

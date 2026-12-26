@@ -1,4 +1,4 @@
-import {t} from './i18n.js?v=1.2.0-20261220-native-1';
+import {t} from './i18n.js?v=1.3.0-20261224-native-1';
 
 // Presentation only. Never write this string into Location.Label, which is a
 // canonical security/key input used by ACL, repository and migration checks.
