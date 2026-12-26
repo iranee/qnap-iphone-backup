@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '应用版本：须与 qpkg.cfg 的 QPKG_VER 一致；默认填写当前版本，留空则取 qpkg.cfg 里的值'
+        description: '应用版本：留空则取 qpkg.cfg 的 QPKG_VER；填写时须与它一致'
         required: false
-        default: '1.2.0'
+        default: ''
         type: string
       hot_from:
         description: '可以直接热更新到这一版的最低版本，写进 version.json 的 from；取法见 docs/UPDATE.md'
         required: false
-        default: '1.1.0'
+        default: '1.3.0'
         type: string
 
 permissions:
@@ -83,7 +83,7 @@ jobs:
             -ldflags "-s -w \
               -X iphonebackup/internal/buildinfo.Version=$BUILD_VERSION \
               -X iphonebackup/internal/buildinfo.BuildDate=$BUILD_DATE \
-              -X iphonebackup/internal/buildinfo.Commit=2d9631b408a3217cbb388bee7e22fb9d5d43f88a \
+              -X iphonebackup/internal/buildinfo.Commit=3faf5b9b95384a151ea818b5849ec7e1275e9019 \
               -X iphonebackup/internal/buildinfo.Description=QNAP-x86_64-static-build \
               -X iphonebackup/internal/buildinfo.SourceURL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -o ../../x86_64/bin/iphonebackup ./cmd/iphonebackup
