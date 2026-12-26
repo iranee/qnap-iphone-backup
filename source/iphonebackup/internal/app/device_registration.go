@@ -176,6 +176,8 @@ func (app *application) registrationPublisher(d *device) func(string, string, st
 		app.configPersistMu.Unlock()
 		if accepted && stateCode == pairingStatePaired {
 			app.prepareDeviceFolder(udid)
+			// 设备重新登记后才参与自动续做。它被移除期间留下的待整理保存要在这里叫醒续做循环。
+			app.sealingController().wake()
 		}
 		app.broadcastStatus()
 		return accepted

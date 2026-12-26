@@ -79,11 +79,13 @@ func backupFailureState(err error) (stateCode, errorCode string) {
 		switch translated.Code {
 		case i18n.HistoryImportFailed, i18n.HistoryCapacity, i18n.HistoryStoragePermission, i18n.StorageUnavailable:
 			return backupStateFailed, strings.TrimPrefix(translated.Code, "api.")
+		case i18n.HistoryPendingWork, i18n.HistoryUnavailable:
+			return backupStateFailed, "storage_unavailable"
 		}
 	}
 	message := strings.ToLower(err.Error())
 	switch {
-	case errors.Is(err, backupstore.ErrCapacity), strings.Contains(message, "no space"), strings.Contains(message, "read-only file system"), strings.Contains(message, "permission denied"):
+	case errors.Is(err, backupstore.ErrCapacity), errors.Is(err, backupstore.ErrUncertain), strings.Contains(message, "no space"), strings.Contains(message, "read-only file system"), strings.Contains(message, "permission denied"):
 		return backupStateFailed, "storage_unavailable"
 	case strings.Contains(message, "device locked"), strings.Contains(message, "passcode"):
 		return backupStateFailed, "device_locked"
@@ -204,7 +206,7 @@ func (app *application) runBackupJob(job *backupJob) (retErr error) {
 			backupLog("event=backup.stopped")
 			return
 		}
-		backupLog(fmt.Sprintf("event=backup.failed error=%v", retErr))
+		app.addWarnLog(udid, backupSessionLog(job.id, app.formatBackupFailureLog(job, retErr)))
 	}()
 	app.broadcastStatus()
 	backupDir := cfg.BackupDirectory
@@ -249,6 +251,8 @@ func (app *application) runBackupJob(job *backupJob) (retErr error) {
 		return err
 	}
 	var history *backupHistoryRun
+	// historyStaged 一旦置真，工作副本就归整理保存流程管，本函数不得再删除它。
+	historyStaged := false
 	prepareHistory := func(ctx context.Context) (string, error) {
 		// 协议失败同时取消任务，保留历史准备原有的空闲超时。
 		if err := context.Cause(ctx); err != nil {
@@ -296,7 +300,9 @@ func (app *application) runBackupJob(job *backupJob) (retErr error) {
 	}
 	defer func() {
 		if history != nil {
-			if history.active && check == nil {
+			// 只清理没有进入整理保存的半截传输。翻转成功后底层会拒绝删除，
+			// 翻转失败时事务仍是 work 阶段，只有这个条件挡着，那可能是唯一一份完整备份。
+			if history.active && !historyStaged {
 				ctx, cancel := context.WithTimeout(context.Background(), historyIOTimeout)
 				defer cancel()
 				if err := history.store.AbortWork(ctx, history.work.ID); err != nil {
@@ -350,8 +356,17 @@ func (app *application) runBackupJob(job *backupJob) (retErr error) {
 		}
 		app.setHistoryJobState(job, state)
 	}
-	app.recordBackupResult(job, err)
 	executionAt := app.nowTime()
+	// 手机确认传输成功后，先把工作副本翻到整理保存阶段，再记录结果、写最近备份时间和做快速检查。
+	// 之后快速检查超时、代际落盘失败或进程重启都不会再让这份副本被回收。
+	// 翻转失败时任务按失败结束，不推进最近备份时间，副本由内存保护记录留住。
+	if err == nil && history != nil && history.active {
+		historyStaged = true
+		if stageErr := app.stageBackupHistorySealing(job, history, executionAt, true); stageErr != nil {
+			err = stageErr
+		}
+	}
+	app.recordBackupResult(job, err)
 	if app.backupJobRecords != nil {
 		state := backupStateSucceeded
 		if err != nil {
@@ -480,4 +495,49 @@ func (app *application) performBackupWithConnection(udid, connectionType, sessio
 		return err
 	}
 	return app.runBackupJob(job)
+}
+
+// formatBackupFailureLog 拼装单行英文 WARN 失败摘要，确保默认 LOG_LEVEL=WARN 下也能看到根因。
+func (app *application) formatBackupFailureLog(job *backupJob, err error) string {
+	_, errorCode := backupFailureState(err)
+	if errorCode == "" {
+		errorCode = "backup_failed"
+	}
+	transport := "usb"
+	if job.device != nil && isNetworkConnection(job.device.Connection) {
+		transport = "wifi"
+	}
+	requestedMode := job.request.Mode
+	if requestedMode == "" {
+		requestedMode = "auto"
+	}
+	app.mu.RLock()
+	observedMode := job.observedMode
+	diag := job.failureDiag
+	app.mu.RUnlock()
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "event=backup.failed code=%s transport=%s mode=%s", errorCode, transport, requestedMode)
+	if diag != nil && diag.effectiveMode != "" && diag.effectiveMode != requestedMode {
+		fmt.Fprintf(&b, " effective_mode=%s", diag.effectiveMode)
+	}
+	if observedMode != "" {
+		fmt.Fprintf(&b, " observed_mode=%s", observedMode)
+	}
+	if diag != nil && diag.commandRan {
+		if diag.phase != "" {
+			fmt.Fprintf(&b, " phase=%s", diag.phase)
+		}
+		if diag.hasExitCode {
+			fmt.Fprintf(&b, " exit_code=%d", diag.exitCode)
+		}
+		if diag.signal != "" {
+			fmt.Fprintf(&b, " signal=%s", diag.signal)
+		}
+	}
+	fmt.Fprintf(&b, " error=%q", sanitizeBackupDiagnosticLine(err.Error(), false))
+	if diag != nil && len(diag.lines) > 0 {
+		fmt.Fprintf(&b, " diagnostics=%q", strings.Join(diag.lines, " | "))
+	}
+	return b.String()
 }

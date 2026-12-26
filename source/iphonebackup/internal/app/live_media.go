@@ -147,7 +147,7 @@ func (app *application) acquireLiveMediaUnsafe(udid string) (*device, func(), er
 	if !d.IsOnline {
 		return nil, nil, i18n.NewError(i18n.DeviceOffline, nil)
 	}
-	if app.backupInProgress[udid] || app.pairingInProgress[udid] || app.checkInProgress[udid] || app.networkRegistrations[udid] || app.activeDeviceCommands[udid] != nil || app.liveMediaReaders[udid] >= 3 {
+	if app.backupInProgress[udid] || app.sealingInProgress[udid] || app.pairingInProgress[udid] || app.checkInProgress[udid] || app.networkRegistrations[udid] || app.activeDeviceCommands[udid] != nil || app.liveMediaReaders[udid] >= 3 {
 		return nil, nil, i18n.NewError(i18n.Busy, nil)
 	}
 	if err := app.connectionAdmissionUnsafe(d); err != nil {

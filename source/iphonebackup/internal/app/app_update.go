@@ -316,7 +316,7 @@ func (app *application) beginAppUpdateApply(ctx context.Context) (status appUpda
 // appUpdateBusyUnsafe 报告是否有任务在进行；调用方须持有 app.mu。
 // task 表示确有备份、迁移、还原、配对等任务；仅 occupied 为真时可能只是后台状态轮询的短暂占用。
 func (app *application) appUpdateBusyUnsafe() (task, occupied bool) {
-	task = len(app.backupInProgress) > 0 || len(app.checkInProgress) > 0 || len(app.backupTransfers) > 0 ||
+	task = len(app.backupInProgress) > 0 || len(app.sealingInProgress) > 0 || len(app.checkInProgress) > 0 || len(app.backupTransfers) > 0 ||
 		len(app.pairingInProgress) > 0 || len(app.historyReviewInProgress) > 0 || len(app.liveMediaReaders) > 0 ||
 		len(app.networkRegistrations) > 0 || len(app.connectionModeChanging) > 0 || app.connectionRecoveryActive
 	for _, operation := range app.nativeOperations {

@@ -25,16 +25,16 @@ if prepare_test:
 protected += [root/'source/native/sources.lock.json', *[p for p in (root/'source/native/archives').iterdir() if p.is_file()]]
 before={str(p.relative_to(root)):sha(p) for p in protected}
 entry=json.loads((root/'source/native/sources.lock.json').read_text())['libimobiledevice']
-assert entry['ref']=='fa0f79190142bc309307967c058f89c1b36eb6b8'
+assert entry['ref']=='9d5151f2200f7cc52a2c243df30106b71dfca429'
 archive=root/'source/native/archives'/entry['archive']
-assert sha(archive)==entry['sha256']=='66de8b4a77f5b54d35780471ecfc89d8e38d0781c9fb5190e0a44bb5de7d3b30'
+assert sha(archive)==entry['sha256']=='b91f69a06b83d34fd45b5b0fc050c3121510944fbd80e0f98403113b651a3c4f'
 src=work/'source'; src.mkdir()
 with tarfile.open(archive) as bundle: bundle.extractall(src,filter='data')
 nested=next(src.iterdir())
 for p in nested.iterdir(): p.rename(src/p.name)
 nested.rmdir()
-patches=sorted((root/'source/iphonebackup/third_party/patches/libimobiledevice').glob('*.patch'))
-assert [p.name for p in patches]==['afc-return-after-receive-error.patch','backup-activity-records.patch','backup-operation-records.patch','backup-prepare-gate.patch','backup-transfer-records.patch','restore-preserve-files.patch','snapshot-copy-replace.patch']
+patches=sorted((root/'source/iphonebackup/third_party/patches/libimobiledevice').glob('*.patch'),key=lambda p:(p.name!='mobilebackup2-hello-cleanup.patch',p.name))
+assert [p.name for p in patches]==['mobilebackup2-hello-cleanup.patch','backup-activity-records.patch','backup-client-initialization.patch','backup-handshake-diagnostics.patch','backup-operation-records.patch','backup-prepare-gate.patch','backup-transfer-records.patch','restore-preserve-files.patch','snapshot-copy-replace.patch']
 with (work/'patch-chain.log').open('w') as log:
     log.write('archive '+entry['ref']+' sha256 '+sha(archive)+'\n')
     for p in patches:
@@ -99,14 +99,14 @@ from pathlib import Path
 import hashlib,json,os,re,subprocess,tarfile
 root=Path('/project'); work=Path(os.environ['RESTORE_BUILD'])
 entry=json.loads((root/'source/native/sources.lock.json').read_text())['libimobiledevice']
-assert entry['ref']=='fa0f79190142bc309307967c058f89c1b36eb6b8'
+assert entry['ref']=='9d5151f2200f7cc52a2c243df30106b71dfca429'
 archive=root/'source/native/archives'/entry['archive']
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-assert sha(archive)==entry['sha256']=='66de8b4a77f5b54d35780471ecfc89d8e38d0781c9fb5190e0a44bb5de7d3b30'
+assert sha(archive)==entry['sha256']=='b91f69a06b83d34fd45b5b0fc050c3121510944fbd80e0f98403113b651a3c4f'
 with tarfile.open(archive) as bundle: bundle.extractall(work,filter='data')
 src=next(work.iterdir()); src.rename(work/'source'); src=work/'source'
 patches={}
-for patch in sorted((root/'source/iphonebackup/third_party/patches/libimobiledevice').glob('*.patch')):
+for patch in sorted((root/'source/iphonebackup/third_party/patches/libimobiledevice').glob('*.patch'),key=lambda p:(p.name!='mobilebackup2-hello-cleanup.patch',p.name)):
     print('Applying '+patch.name,flush=True)
     with patch.open('rb') as stream: subprocess.run(['patch','--batch','--fuzz=0','-p1'],cwd=src,stdin=stream,check=True)
     patches[patch.name]=sha(patch)

@@ -250,10 +250,7 @@ func TestQNAPNativeBuildAppliesLockedPatches(t *testing.T) {
 		component, file, hash string
 		markers               []string
 	}{
-		{"libimobiledevice", "afc-return-after-receive-error.patch", "510fe3af34a7d6ca2560c05a33ca0594678d7e2315a7cef16118834c9fff49ce", []string{
-			"+++ b/src/afc.c", "if (err != AFC_E_SUCCESS) {", "free(buf);", "+\t\t\treturn err;",
-		}},
-		{"libimobiledevice", "backup-transfer-records.patch", "6449b4063413d5c9d2b57e06ee43edccdeac9145f510d1bab7aeada0651d0f6a", []string{
+		{"libimobiledevice", "backup-transfer-records.patch", "e24f586230df69dbe9f1bf01fc23ccf78c379948599485f3bd6fc73866c1cc0b", []string{
 			"IOSBK_BACKUP_TRANSFER", "IOSBK_TRANSFER 1", "IOSBACKUP_BACKUP_TRANSFER_V1", "int saved_errno = errno;", "errno = saved_errno;",
 		}},
 		{"netmuxd", "observability.patch", "156d2a36dacf64b332cacad30d9050943eb5917ce1f1b879931468d2dd1ec0ef", []string{

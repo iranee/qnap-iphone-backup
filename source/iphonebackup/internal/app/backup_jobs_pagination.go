@@ -97,7 +97,7 @@ func (c backupJobPageCursor) matches(job backupJobSummary) bool {
 	case "running":
 		return job.State == "starting" || job.State == "running" || job.State == "stopping"
 	case "attention":
-		return job.State == "failed" || job.State == "interrupted" || job.HistoryState == "failed" || job.HistoryState == "uncertain" || job.HistoryState == "pending" || job.Check != nil && job.Check.Reason != "cancelled" && (job.Check.State == "issues" || job.Check.State == "unavailable")
+		return job.State == "failed" || job.State == "interrupted" || job.HistoryState == "failed" || job.HistoryState == "uncertain" || job.HistoryState == "pending" || job.HistoryState == "paused" || job.Check != nil && job.Check.Reason != "cancelled" && (job.Check.State == "issues" || job.Check.State == "unavailable")
 	default:
 		return job.State == c.Result
 	}

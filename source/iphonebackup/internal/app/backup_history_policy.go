@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"iphonebackup/internal/backupstore"
+	"iphonebackup/internal/i18n"
 	"path/filepath"
 	"slices"
 )
@@ -124,7 +125,7 @@ func (app *application) prepareHistoryPolicyChange(ctx context.Context, udid str
 		app.mu.Unlock()
 		return nil, errDeviceBusy
 	}
-	if app.backupInProgress[udid] || app.checkInProgress[udid] {
+	if app.backupInProgress[udid] || app.sealingInProgress[udid] || app.checkInProgress[udid] {
 		app.mu.Unlock()
 		return nil, errDeviceBusy
 	}
@@ -160,6 +161,11 @@ func (app *application) prepareHistoryPolicyChange(ctx context.Context, udid str
 			release()
 		}
 	}()
+	// 占住设备后按内存状态复核，挡住请求预检之后才出现的待整理保存。这里持有配置锁，不能扫盘。
+	// 落盘状态的权威检查在 prepareBackupHistory 开头，那里已经持有设备独占。
+	if app.sealingController().hasPendingOrActive(udid) {
+		return nil, newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork)
+	}
 	// 仅重试已持久化且未改变的目标可跳过预览；故障中的存储由后台任务恢复。
 	if !cfg.HistoryPolicyPending {
 		preview, err := app.previewHistoryPolicy(ctx, udid, policy)

@@ -1,6 +1,6 @@
 --- a/tools/idevicebackup2.c
 +++ b/tools/idevicebackup2.c
-@@ -74,6 +74,66 @@
+@@ -75,6 +75,66 @@
  #define CODE_FILE_DATA 0x0c
  
  
@@ -67,7 +67,7 @@
  /* iOS Backup: optional payload-free activity records for the process supervisor.
   * Only successful protocol reads/writes advance the counter. A timeout or a
   * progress repaint is not activity. Called exclusively from the main thread. */
-@@ -86,17 +146,19 @@
+@@ -87,8 +147,9 @@
  static void iosbk_activity(const char *phase, uint32_t bytes, int force)
  {
  	if (!iosbk_activity_enabled) return;
@@ -78,9 +78,7 @@
  	iosbk_activity_sequence += bytes;
  	iosbk_activity_phase = phase;
  	int changed = !iosbk_activity_emitted_phase || strcmp(phase, iosbk_activity_emitted_phase);
- 	if (force || changed || (bytes && ts.tv_sec != iosbk_activity_emitted_second)) {
- 		fprintf(stderr, "IOSBK_ACTIVITY %llu %s\n", (unsigned long long)iosbk_activity_sequence, phase);
- 		fflush(stderr);
+@@ -98,6 +159,7 @@
  		iosbk_activity_emitted_second = ts.tv_sec;
  		iosbk_activity_emitted_phase = phase;
  	}
@@ -88,7 +86,7 @@
  }
  
  static mobilebackup2_error_t iosbk_send_raw(mobilebackup2_client_t client, const char *data, uint32_t length, uint32_t *sent)
-@@ -113,6 +175,7 @@
+@@ -114,6 +176,7 @@
  	iosbk_activity("receiving", 0, 0);
  	*received = 0;
  	mobilebackup2_error_t result = mobilebackup2_receive_raw(client, data, length, received);
@@ -96,7 +94,7 @@
  	iosbk_activity("receiving", *received, 0);
  	return result;
  }
-@@ -123,6 +186,7 @@
+@@ -124,6 +187,7 @@
  	if (strcmp(iosbk_activity_phase, "waiting_authorization")) iosbk_activity("waiting_device", 0, 0);
  	mobilebackup2_error_t result = mobilebackup2_receive_message(client, message, identifier);
  	if (result == MOBILEBACKUP2_E_SUCCESS) iosbk_activity("waiting_device", 1, 0);
@@ -104,11 +102,10 @@
  	return result;
  }
  
-@@ -142,6 +206,18 @@
- 	CMD_LEAVE,
+@@ -152,6 +216,18 @@
  	CMD_CLOUD
  };
-+
+ 
 +static void iosbk_transfer_start(int cmd)
 +{
 +	int saved_errno = errno;
@@ -120,10 +117,11 @@
 +	iosbk_transfer_emit(1);
 +	errno = saved_errno;
 +}
- 
++
  enum cmd_flags {
  	CMD_FLAG_RESTORE_SYSTEM_FILES       = (1 << 1),
-@@ -1038,6 +1114,7 @@
+ 	CMD_FLAG_RESTORE_NO_REBOOT          = (1 << 2),
+@@ -1225,6 +1301,7 @@
  	uint32_t slen = 0;
  	int errcode = -1;
  	int result = -1;
@@ -131,7 +129,7 @@
  	uint32_t length;
  #ifdef _WIN32
  	uint64_t total;
-@@ -1118,12 +1195,14 @@
+@@ -1305,12 +1382,14 @@
  
  		/* send file contents */
  		size_t r = fread(buf, 1, sizeof(buf), f);
@@ -146,7 +144,7 @@
  		if (err != MOBILEBACKUP2_E_SUCCESS) {
  			goto leave_proto_err;
  		}
-@@ -1134,7 +1213,8 @@
+@@ -1321,7 +1400,8 @@
  		sent += r;
  		print_progress(sent, total, 1);
  	} while (sent < total);
@@ -156,7 +154,7 @@
  	f = NULL;
  	errcode = 0;
  
-@@ -1145,7 +1225,9 @@
+@@ -1332,7 +1412,9 @@
  		nlen = htobe32(nlen);
  		memcpy(buf, &nlen, 4);
  		buf[4] = CODE_SUCCESS;
@@ -167,7 +165,7 @@
  	} else {
  		if (!*errplist) {
  			*errplist = plist_new_dict();
-@@ -1233,6 +1315,7 @@
+@@ -1420,6 +1502,7 @@
  		rlen = 0;
  		iosbk_receive_raw(mobilebackup2, (char*)&nlen, 4, &rlen);
  		nlen = be32toh(nlen);
@@ -175,7 +173,7 @@
  
  		if ((nlen == 0) && (rlen == 4)) {
  			// a zero length means no more files to receive
-@@ -1291,6 +1374,9 @@
+@@ -1478,6 +1561,9 @@
  	unsigned int file_count = 0;
  	int errcode = 0;
  	char *errdesc = NULL;
@@ -185,7 +183,7 @@
  
  	if (!message || (plist_get_node_type(message) != PLIST_ARRAY) || plist_array_get_size(message) < 4 || !backup_dir) return 0;
  
-@@ -1307,6 +1393,10 @@
+@@ -1494,6 +1580,10 @@
  	do {
  		if (quit_flag)
  			break;
@@ -196,7 +194,7 @@
  
  		nlen = mb2_receive_filename(mobilebackup2, &dname);	
  		if (nlen == 0) {
-@@ -1337,7 +1427,8 @@
+@@ -1524,7 +1614,8 @@
  
  		r = 0;
  		nlen = 0;
@@ -206,7 +204,7 @@
  		if (r != 4) {
  			progress_printf("ERROR: %s: could not receive code length!\n", __func__);
  			break;
-@@ -1347,7 +1438,8 @@
+@@ -1534,7 +1625,8 @@
  		last_code = code;
  		code = 0;
  
@@ -216,7 +214,7 @@
  		if (r != 1) {
  			progress_printf("ERROR: %s: could not receive code!\n", __func__);
  			break;
-@@ -1358,9 +1450,11 @@
+@@ -1545,9 +1637,11 @@
  			progress_printf("Found new flag %02x\n", code);
  		}
  
@@ -228,7 +226,7 @@
  			blocksize = nlen-1;
  			bdone = 0;
  			rlen = 0;
-@@ -1370,13 +1464,18 @@
+@@ -1557,13 +1651,18 @@
  				} else {
  					rlen = sizeof(buf);
  				}
@@ -249,7 +247,7 @@
  			if (bdone == blocksize) {
  				backup_real_size += blocksize;
  			}
-@@ -1386,17 +1485,21 @@
+@@ -1573,17 +1672,21 @@
  			if (quit_flag)
  				break;
  			nlen = 0;
@@ -274,7 +272,7 @@
  			file_count++;
  		} else {
  			errcode = errno_to_device_error(errno);
-@@ -1412,7 +1515,11 @@
+@@ -1599,7 +1702,11 @@
  		if (code == CODE_ERROR_REMOTE) {
  			/* error message */
  			char *msg = (char*)malloc(nlen);
@@ -287,7 +285,7 @@
  			msg[r] = 0;
  			/* If sent using CODE_FILE_DATA, end marker will be CODE_ERROR_REMOTE which is not an error! */
  			if (last_code != CODE_FILE_DATA) {
-@@ -1420,6 +1527,9 @@
+@@ -1607,6 +1714,9 @@
  			}
  			free(msg);
  		}
@@ -297,7 +295,7 @@
  	} while (1);
  
  	if (fname != NULL)
-@@ -1430,6 +1540,9 @@
+@@ -1617,6 +1727,9 @@
  		progress_printf("Discarding current data hunk.\n");
  		fname = (char*)malloc(nlen-1);
  		iosbk_receive_raw(mobilebackup2, fname, nlen-1, &r);
@@ -307,7 +305,7 @@
  		free(fname);
  		remove_file(bname);
  	}
-@@ -1743,6 +1856,7 @@
+@@ -2167,6 +2280,7 @@
  
  int main(int argc, char *argv[])
  {
@@ -315,7 +313,7 @@
  	const char *activity_env = getenv("IOSBK_BACKUP_ACTIVITY");
  	iosbk_activity_enabled = activity_env && !strcmp(activity_env, "1");
  	iosbk_activity("preparing", 0, 1);
-@@ -1816,6 +1930,7 @@
+@@ -2239,6 +2353,7 @@
  
  	/* parse cmdline args */
  	while ((c = getopt_long(argc, argv, "dhu:s:inv", longopts, NULL)) != -1) {
@@ -323,7 +321,7 @@
  		switch (c) {
  		case 'd':
  			idevice_set_debug_level(1);
-@@ -1977,6 +2092,7 @@
+@@ -2403,6 +2518,7 @@
  		}
  	}
  
@@ -331,7 +329,7 @@
  	i++;
  	if (argv[i]) {
  		backup_directory = argv[i];
-@@ -1993,6 +2109,7 @@
+@@ -2429,6 +2545,7 @@
  		backup_directory = (char*)".this_folder_is_not_present_on_purpose";
  	} else {
  		if (backup_directory == NULL) {
@@ -339,7 +337,7 @@
  			fprintf(stderr, "ERROR: No target backup directory specified.\n");
  			print_usage(argc+optind, argv-optind, 1);
  			return 2;
-@@ -2000,6 +2117,7 @@
+@@ -2436,6 +2553,7 @@
  
  		/* verify if passed backup directory exists */
  		if (stat(backup_directory, &st) != 0) {
@@ -347,7 +345,7 @@
  			fprintf(stderr, "ERROR: Backup directory \"%s\" does not exist!\n", backup_directory);
  			return -1;
  		}
-@@ -2012,6 +2130,7 @@
+@@ -2448,6 +2566,7 @@
  		} else {
  			printf("No device found.\n");
  		}
@@ -355,15 +353,15 @@
  		return -1;
  	}
  
-@@ -2106,6 +2225,7 @@
+@@ -2552,6 +2671,7 @@
+ 		iosbk_diag_emit("lockdown_session", "lockdown", ldret == LOCKDOWN_E_SUCCESS, (int)ldret, -1, iosbk_diag_elapsed_ms(diag_t0));
  	}
- 
- 	if (LOCKDOWN_E_SUCCESS != (ldret = lockdownd_client_new_with_handshake(device, &lockdown, TOOL_NAME))) {
+ 	if (LOCKDOWN_E_SUCCESS != ldret) {
 +		iosbk_transfer_stop();
  		printf("ERROR: Could not connect to lockdownd, error code %d\n", ldret);
  		idevice_free(device);
  		return -1;
-@@ -2948,6 +3068,7 @@
+@@ -3370,6 +3490,7 @@
  
  	idevice_free(device);
  	device = NULL;

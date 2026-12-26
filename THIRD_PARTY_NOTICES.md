@@ -11,10 +11,10 @@
 | 组件 | 上游 | 固定版本 | 许可证 | 本项目的改动 |
 | --- | --- | --- | --- | --- |
 | libplist | https://github.com/libimobiledevice/libplist | `32428aba` | LGPL-2.1-or-later | 无 |
-| libimobiledevice-glue | https://github.com/libimobiledevice/libimobiledevice-glue | `da770a76` | LGPL-2.1 | 无 |
+| libimobiledevice-glue | https://github.com/libimobiledevice/libimobiledevice-glue | `da770a76` | LGPL-2.1 | 1 个补丁 |
 | libusbmuxd | https://github.com/libimobiledevice/libusbmuxd | `93eb168b` | LGPL-2.1 | 无 |
 | libtatsu | https://github.com/libimobiledevice/libtatsu | `60a39f36` | LGPL-2.1 | 无 |
-| libimobiledevice（含 `idevicebackup2`） | https://github.com/libimobiledevice/libimobiledevice | `fa0f7919` | LGPL-2.1 | 6 个补丁 |
+| libimobiledevice（含 `idevicebackup2`） | https://github.com/libimobiledevice/libimobiledevice | `9d5151f2` | LGPL-2.1 | 9 个补丁 |
 | libgeneral | https://github.com/tihmstar/libgeneral | `81e46367` | LGPL-2.1 | 无 |
 | libusb | https://github.com/libusb/libusb | v1.0.26 | LGPL-2.1-or-later | 无 |
 | usbmuxd | https://github.com/libimobiledevice/usbmuxd | `79c8b38d` | GPL-2.0 或 GPL-3.0 | 改了 5 个文件，新写 4 个 |
@@ -28,11 +28,18 @@
 
 补丁放在 `source/iphonebackup/third_party/patches/` 下以组件命名的文件夹里。
 
+libimobiledevice-glue：
+
+- `linux-tcp-autotuning.patch`：Linux 上不再给 TCP 连接设固定的 128 KiB 收发缓冲区，交给内核自动调节，Wi-Fi 备份的速度不再被它卡住。
+
 libimobiledevice：
 
-- `afc-return-after-receive-error.patch`：AFC 接收出错后正确返回。
+- `mobilebackup2-hello-cleanup.patch`：修正备份服务发送 Hello 失败时同一块内存被释放两次的问题。
 - `backup-activity-records.patch`：备份时可以记录协议活动次数和阶段，用来判断是不是长时间没有动静。
+- `backup-client-initialization.patch`：备份服务、通知服务和文件服务初始化失败时如实报错并释放资源。备份和恢复遇到通知服务或文件服务连不上会直接结束。
+- `backup-handshake-diagnostics.patch`：备份时可以按阶段输出握手诊断信息，不含用户数据，设了 `IOSBK_BACKUP_DIAG=1` 才输出。
 - `backup-operation-records.patch`：备份时可以记录操作步骤，默认不开。
+- `backup-prepare-gate.patch`：备份时设备开始传文件之前先停下，等主程序把这次备份的目录准备好再继续，默认不开。
 - `backup-transfer-records.patch`：备份时可以记录传输量，界面上的进度和速度靠它。
 - `restore-preserve-files.patch`：恢复时把要覆盖或删除的备份文件挪到隔离目录留着，不直接删。
 - `snapshot-copy-replace.patch`：备份时复制文件改成先移走旧文件名再新建，不在原文件上改写，免得动到和历史版本共用的文件。

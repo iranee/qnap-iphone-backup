@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const historyLinkToolVersion = "IOSBACKUP_BACKUP_TRANSFER_V1\nidevicebackup2 1.4.0-git-fa0f791\nIOSBACKUP_RESTORE_PRESERVE_V1\nIOSBACKUP_BACKUP_PREPARE_V1\n"
+const historyLinkToolVersion = "IOSBACKUP_BACKUP_TRANSFER_V1\nidevicebackup2 1.4.0-git-9d5151f\nIOSBACKUP_RESTORE_PRESERVE_V1\nIOSBACKUP_BACKUP_PREPARE_V1\n"
 
 func historyLinkTool(app *application, output string, fail bool, calls *int) {
 	app.streamCmdRunner = streamRunnerFunc(func(_ context.Context, name string, args, _ []string, stdout, _ io.Writer) error {

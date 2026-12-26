@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -220,8 +221,10 @@ func (app *application) ideviceCommand(ctx context.Context, kind cmdKind, device
 		args = append(args, "-s")
 	}
 
-	// 构造环境变量（一律 cmd.Env，禁用 os.Setenv 全局注入）
-	env := os.Environ()
+	// 构造环境变量（一律 cmd.Env，禁用 os.Setenv 全局注入）；
+	// 剥离备份专用的活动与握手诊断开关，避免容器全局注入污染非备份工具。
+	env := withoutEnv(os.Environ(), "IOSBK_BACKUP_DIAG")
+	env = withoutEnv(env, "IOSBK_BACKUP_ACTIVITY")
 	if isNetwork {
 		env = append(env, app.networkIdeviceEnvVars()...)
 	}
@@ -254,6 +257,11 @@ func (app *application) runIdeviceCmdStreamEnv(ctx context.Context, kind cmdKind
 	stdout, stderr = call.stdoutWriter(stdout), call.stderrWriter(stderr)
 	err = app.runStreamCommand(cmdCtx, bin, args, env, stdout, stderr)
 	call.finish(err, cmdCtx.Err())
+	// 子进程因 context 取消/超时被信号终止时 exec.Cmd.Run 可能只返回 *exec.ExitError；
+	// 在保留原错误的同时并入 cmdCtx.Err()，确保上游可识别取消/超时原因。
+	if err != nil && cmdCtx.Err() != nil && !errors.Is(err, cmdCtx.Err()) {
+		return fmt.Errorf("%w: %w", cmdCtx.Err(), err)
+	}
 	return err
 }
 

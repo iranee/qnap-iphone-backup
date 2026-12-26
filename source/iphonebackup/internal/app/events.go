@@ -125,6 +125,8 @@ type deviceStatusDTO struct {
 	LastBackupMessageParams   map[string]any      `json:"last_backup_message_params,omitempty"`
 	BackupProgress            *backupProgressDTO  `json:"backup_progress,omitempty"`
 	HistoryPolicy             *historyPolicyBrief `json:"history_policy,omitempty"`
+	// 有待整理保存的工作时才出现，三个 can_* 已按设备忙、设备已移除修正。
+	SealingOperation *historySealingOperation `json:"sealing_operation,omitempty"`
 }
 
 type backupProgressDTO struct {
@@ -193,6 +195,8 @@ func lastBackupStr(t time.Time) string {
 func (app *application) buildStatusSnapshot() statusSnapshot {
 	mediaAvailable := app.liveMediaAvailable()
 	policies := app.runningHistoryPolicies()
+	// 协调器快照必须在拿 app.mu 之前取，持 app.mu 时不能再进 sealingController()。
+	sealingSnapshots := app.allSealingOperationSnapshots()
 	app.usbDiscoveryMu.Lock()
 	defer app.usbDiscoveryMu.Unlock()
 	usbDiscovery := app.usbDiscoveryStatusUnsafe()
@@ -270,7 +274,19 @@ func (app *application) buildStatusSnapshot() statusSnapshot {
 		} else if cfg := app.configs[udid]; cfg != nil && cfg.HistoryPolicyPending {
 			policy = &historyPolicyBrief{State: "pending"}
 		}
+		var sealingOp *historySealingOperation
+		if op, ok := sealingSnapshots[udid]; ok {
+			copyOp := op
+			// 与 /api/backup-history/{udid} 用同一套设备忙、已移除口径。
+			busy := app.backupInProgress[udid] || app.sealingInProgress[udid] || app.checkInProgress[udid]
+			removed := app.isDeviceRemovedUnsafe(udid)
+			copyOp.CanPause = copyOp.CanPause && !removed
+			copyOp.CanRetry = copyOp.CanRetry && !busy && !removed
+			copyOp.CanDiscard = copyOp.CanDiscard && !busy && !removed
+			sealingOp = &copyOp
+		}
 		devs = append(devs, deviceStatusDTO{
+			SealingOperation:   sealingOp,
 			HistoryPolicy:      policy,
 			LiveMediaAvailable: mediaAvailable,
 			ActiveOperation:    app.activeOperationUnsafe(udid),

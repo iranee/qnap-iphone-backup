@@ -65,7 +65,7 @@ func (app *application) historyCurrentSource(ctx context.Context, udid string, c
 	}
 	if source.Available && source.Kind == "current" {
 		app.mu.RLock()
-		idle := !app.backupInProgress[udid] && !app.checkInProgress[udid] && app.deviceRemovalBlockedUnsafe(udid) == nil
+		idle := !app.backupInProgress[udid] && !app.sealingInProgress[udid] && !app.checkInProgress[udid] && app.deviceRemovalBlockedUnsafe(udid) == nil
 		storage := app.backupStorage
 		app.mu.RUnlock()
 		writable := true

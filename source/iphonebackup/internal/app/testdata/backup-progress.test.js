@@ -391,6 +391,26 @@ test('missing fields, unknown codes and malicious message params use safe factua
   assert.doesNotMatch(marked,/<script>/); assert.match(marked,/&lt;script&gt;&quot;&amp;/);
 });
 
+for (const language of ['zh-CN','en']) test('handshake failure reasons replace the generic text for the current task ' + language, async () => {
+  const view = ui(language);
+  const reasons = {
+    'api.backup_trust_session_failed':'NAS 没能和手机建立受信任的连接，请解锁手机后重试，仍然失败时请通过 USB 重新配对并在手机上点“信任”。',
+    'api.backup_service_unavailable':'NAS 没能连上手机的备份服务，请解锁手机并保持亮屏后重试，仍然失败时请重启手机。',
+    'api.backup_handshake_incomplete':'手机的备份服务没有完成握手，请重新连接手机后重试，仍然失败时请重启手机。'
+  };
+  for (const [code,text] of Object.entries(reasons)) {
+    const failed = {state:'failed',summary:{error_code:'backup_failed'}};
+    const value = await task(receiving,{...failed,device:{last_backup_message_code:code,last_backup_error:'private'}});
+    assert.equal(view.nativeTaskMessage(value),view.t(text));
+    if (language === 'en') assert.doesNotMatch(view.t(text),/[\u4e00-\u9fff]/);
+    assert.ok(view.renderTaskDetails(value).includes(view.t(text)));
+    assert.doesNotMatch(view.renderTaskDetails(value),/private/);
+    // 任务记录只保存粗分类，设备已转到别的任务后退回通用说明
+    const past = await task(receiving,{...failed,device:{backup_job_id:'bkp-000000000000',last_backup_message_code:code}});
+    assert.equal(view.nativeTaskMessage(past),view.t('任务未完成'));
+  }
+});
+
 const sectionHTML = (html,section) => html.match(new RegExp(`<details[^>]*data-task-section="${section}"[^>]*>[\\s\\S]*?<\\/details>`))?.[0] || '';
 const logHTML = (view,value) => sectionHTML(view.renderTaskDetails(value),'log');
 
@@ -708,3 +728,79 @@ test('backup finishing retains maintenance failures secondary logs and next incr
   assert.match(sectionHTML(html,'log'),/data-task-section="log" open>/);
 });
 
+
+// ---- history saving (sealing) ----
+import {nativeDevice as historySavingDevice} from '../webui/js/native-api.js';
+const savingWire = (state, extra = {}) => ({attempt_id:'f'.repeat(32),work_id:'e'.repeat(32),job_id:ID,state,phase:'',scanned_files:1200,synced_files:987,bytes:5*1024**2,pending_count:1,
+  can_pause:['queued','running'].includes(state),can_retry:['paused','failed'].includes(state),can_discard:['failed','data_suspect'].includes(state),updated_at:at,...extra});
+const savingModel = wire => historySavingDevice({udid:A,name:'Test phone',sealing_operation:wire}).sealing;
+const savingTask = wire => task(null,{state:'succeeded',summary:{history_state:'pending',completed_at:at},device:{backing_up:false,backup_progress:undefined,sealing_operation:wire}});
+const savingSteps = [
+  ['queued','','等待中','手机上的数据已经传完，正在等待整理保存。',false,'archiving'],
+  ['running','preparing','准备','正在准备整理保存这次备份。',true,'archiving'],
+  ['running','','准备','正在准备整理保存这次备份。',true,'archiving'],
+  ['running','syncing','写入磁盘','正在把这次备份写入磁盘。',true,'archiving'],
+  ['running','verifying','核对文件','正在核对这次备份的文件。',true,'archiving'],
+  ['running','publishing','登记','即将完成，正在登记为历史备份。',false,'archiving'],
+  ['stopping','','正在暂停','正在暂停，写完手头的文件就会停下。',false,'archiving'],
+  ['paused','','已暂停','整理保存已暂停，传完的数据都还在。',false,'paused'],
+  ['failed','','未完成','整理保存没有完成，传完的数据还在 NAS 上。',false,'failed'],
+  ['data_suspect','','数据可能不完整','整理保存时磁盘写入出错，这份数据可能不完整。',false,'failed'],
+  ['discarding','discarding','正在丢弃','正在丢弃这次没有保存成功的备份。',false,'archiving']
+];
+const visible = html => html.replace(/<[^>]*>/g,' ');
+
+for (const language of ['zh-CN','en']) test('history saving progress shows the step and counters and never a percentage ' + language, async () => {
+  const view = ui(language);
+  for (const [state,phase,step,lead,moving,mapped] of savingSteps) {
+    const wire = savingWire(state,{phase}), sealing = savingModel(wire), value = await savingTask(wire), name = `${state}:${phase}`;
+    assert.equal(value.state,mapped,name); assert.equal(value.sealing,state,name);
+    assert.equal(view.sealingLead(sealing),view.t(lead),name);
+    const brief = view.sealingProgressBrief(sealing);
+    assert.equal(brief.percent,null,name); assert.equal(brief.indeterminate,moving,name); assert.equal(brief.label,view.t(step),name);
+    assert.deepEqual(normalize(Object.keys(brief)).sort(),['facts','indeterminate','label','percent']);
+    assert.equal(brief.facts.length,2,name); assert.equal(brief.facts[0],view.t('已核对 {0} 个文件','1,200'),name);
+    assert.ok(brief.facts[1].startsWith(view.t('已写入 {0}','')),name); assert.ok(!brief.facts.join(' ').includes('987'),'synced_files is not shown');
+    const html = view.renderTaskProgress(value,{sealing}), text = visible(html);
+    assert.match(html,/data-progress-scope="history"/,name); assert.ok(html.includes(`<strong>${view.t('整理保存')}</strong>`),name);
+    assert.ok(html.includes(`<div class="tk-workflow-current"><strong>${view.t(step)}</strong></div>`),name);
+    assert.equal(bar(html).includes(' indeterminate'),moving,name); assert.ok(bar(html).includes('unmeasured'),name);
+    assert.doesNotMatch(html,/aria-valuenow|data-native-transfer-speed|data-native-average-speed/,name);
+    assert.doesNotMatch(text,/%|剩余时间|预计|remaining|\bETA\b/i,name);
+    assert.doesNotMatch(text,/sealing|seal\b|transaction|封存|事务|[;；]/i,name);
+    if (language === 'en') assert.doesNotMatch(text,/\p{Script=Han}/u,name);
+    assert.equal(view.taskProgressBrief(value).percent,null,name);
+  }
+  const idle = savingModel(savingWire('running',{phase:'syncing',scanned_files:0,bytes:0}));
+  assert.deepEqual(normalize(view.sealingProgressBrief(idle).facts),[]);
+  assert.doesNotMatch(view.renderTaskProgress(await savingTask(savingWire('running',{phase:'syncing'})),{sealing:idle}),/tk-task-metrics/);
+  for (const bad of [null,undefined,{},{state:'done'}]) {
+    const brief = view.sealingProgressBrief(bad);
+    assert.equal(brief.percent,null); assert.equal(brief.indeterminate,false); assert.equal(brief.label,''); assert.deepEqual(normalize(brief.facts),[]);
+    assert.equal(view.sealingLead(bad),'');
+  }
+});
+
+test('history saving rendering applies only to the job the backend names and falls back without device data', async () => {
+  const view = ui(), wire = savingWire('running',{phase:'syncing'}), sealing = savingModel(wire);
+  const named = await savingTask(wire);
+  assert.doesNotMatch(view.renderTaskProgress(named),/data-progress-scope="history"/,'without the device snapshot the ordinary renderer is used');
+  assert.doesNotMatch(view.renderTaskProgress(named,{sealing:null}),/data-progress-scope="history"/);
+  const unrelated = await savingTask(savingWire('running',{phase:'syncing',job_id:'bkp-000000000002'}));
+  assert.equal('sealing' in unrelated,false);
+  assert.doesNotMatch(view.renderTaskProgress(unrelated,{sealing}),/data-progress-scope="history"|整理保存/);
+  const running = await task();
+  assert.equal(view.renderTaskProgress(running,{sealing}),view.renderTaskProgress(running),'a live backup is unaffected by a pending save of another job');
+});
+
+for (const language of ['zh-CN','en']) test('task details explain a paused or unfinished history save with the card sentence ' + language, async () => {
+  const view = ui(language);
+  for (const [state,lead,heading] of [['paused','整理保存已暂停，传完的数据都还在。','任务已暂停'],['failed','整理保存没有完成，传完的数据还在 NAS 上。','任务未完成'],['data_suspect','整理保存时磁盘写入出错，这份数据可能不完整。','任务未完成']]) {
+    const wire = savingWire(state,{error_code:state === 'failed' ? 'api.history_capacity' : ''}), sealing = savingModel(wire), value = await savingTask(wire);
+    const html = view.renderTaskDetails(value,{currentDevice:{id:A,connected:false,sealing}});
+    assert.ok(html.includes(`<strong>${view.t(heading)}</strong><p role="status">${view.t(lead)}</p>`),state);
+    assert.doesNotMatch(html,/tk-task-guidance/,'generic retry advice is replaced by the card');
+    const other = view.renderTaskDetails(value,{currentDevice:{id:B,connected:false,sealing}});
+    assert.ok(!other.includes(view.t(lead)),'another device never lends its state');
+  }
+});

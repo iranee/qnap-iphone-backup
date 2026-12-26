@@ -164,7 +164,7 @@ func (m *backupIndexCoordinator) run(ctx context.Context, j *backupIndexJob) {
 	for {
 		m.mu.Lock()
 		m.app.mu.RLock()
-		busy := m.app.backupInProgress[j.source.UDID] || m.app.checkInProgress[j.source.UDID]
+		busy := m.app.backupInProgress[j.source.UDID] || m.app.sealingInProgress[j.source.UDID] || m.app.checkInProgress[j.source.UDID]
 		m.app.mu.RUnlock()
 		wake := m.wake
 		m.mu.Unlock()
@@ -282,7 +282,7 @@ func (m *backupIndexCoordinator) validUnsafe(j *backupIndexJob) bool {
 	}
 	m.app.mu.RLock()
 	defer m.app.mu.RUnlock()
-	return !m.app.backupInProgress[j.source.UDID] && !m.app.checkInProgress[j.source.UDID] && m.app.deviceArchiveBlockedUnsafe(j.source.UDID) == nil
+	return !m.app.backupInProgress[j.source.UDID] && !m.app.sealingInProgress[j.source.UDID] && !m.app.checkInProgress[j.source.UDID] && m.app.deviceArchiveBlockedUnsafe(j.source.UDID) == nil
 }
 func (m *backupIndexCoordinator) configMatchesUnsafe(src backupIndexSource) bool {
 	m.app.mu.RLock()
@@ -367,7 +367,7 @@ func (app *application) acquireCurrentBackupRead(udid string, cancel context.Can
 	defer m.mu.Unlock()
 	app.mu.RLock()
 	blocked := app.deviceArchiveBlockedUnsafe(udid)
-	busy := app.backupInProgress[udid] || app.checkInProgress[udid]
+	busy := app.backupInProgress[udid] || app.sealingInProgress[udid] || app.checkInProgress[udid]
 	app.mu.RUnlock()
 	if blocked != nil {
 		return nil, blocked

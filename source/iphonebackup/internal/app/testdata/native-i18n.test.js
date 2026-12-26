@@ -533,3 +533,57 @@ test('historical detail dynamic states and safety limits have Chinese/English co
   }
 });
 
+
+// ---- history saving (sealing) ----
+const historySavingCopy = [
+  '整理保存', '当前步骤', '没完成的原因', '等待中', '写入磁盘', '核对文件', '登记', '正在暂停', '数据可能不完整', '正在丢弃',
+  '已核对 {0} 个文件', '已写入 {0}',
+  '手机上的数据已经传完，正在等待整理保存。', '正在准备整理保存这次备份。', '正在把这次备份写入磁盘。', '正在核对这次备份的文件。',
+  '即将完成，正在登记为历史备份。', '正在暂停，写完手头的文件就会停下。', '整理保存已暂停，传完的数据都还在。',
+  '整理保存没有完成，传完的数据还在 NAS 上。', '整理保存时磁盘写入出错，这份数据可能不完整。', '正在丢弃这次没有保存成功的备份。',
+  '这一步在 NAS 上进行，不需要连着手机，可以离开此页。完成后才能开始下一次备份。', '这一步很快，不能暂停。',
+  '点“继续”会从停下的地方接着做。NAS 重启后也会自动继续。完成前不能开始新的备份。',
+  '请按上面的原因处理后点“重试”。不想保留这次备份的话可以丢弃。', '请丢弃这份数据，检查磁盘健康和剩余空间后重新备份。',
+  '这台设备还有 {0} 次备份在等待整理保存。',
+  '存储空间不足。清理出空间后重试。', '备份目录没有写入权限。检查共享文件夹权限后重试。', '历史存储暂时无法访问。确认存储已挂载后重试。',
+  '原因未能识别。可以先重试一次，仍然失败请查看日志。',
+  '丢弃',
+  '整理保存的状态已变化，请刷新后再操作。', '先处理下面这次备份的整理保存，才能开始新的备份。', '先处理这次备份的整理保存，再修改此设备的设置。',
+  '这台设备没有等待整理保存的备份。', '丢弃这次备份？', '将删除这次已经传到 NAS、但还没有保存成功的备份数据。删除后无法恢复。',
+  '这台设备之前保存的 {0} 个历史备份不受影响。', '这台设备目前没有其它已保存的备份。丢弃后 NAS 上将没有这台手机的备份，请尽快重新备份。',
+  '上一次备份还没有整理保存完。请先在设备概览里继续或处理它，然后再试。',
+  '整理保存时磁盘写入出错，这份数据可能不完整。请丢弃它，检查磁盘和剩余空间后重新备份。',
+  '整理保存已暂停。点“继续”即可接着做。', '这次备份现在不能丢弃。只有整理保存失败之后才能丢弃，请刷新后查看当前状态。'
+];
+// Labels the feature reuses from the existing interface; they must keep resolving.
+const historySavingShared = ['暂停', '继续', '重试', '刷新', '已暂停', '未完成', '准备', '处理进度', '取消', '概览', '任务', '全部任务'];
+
+test('history saving copy has exactly one English row each and avoids the banned words', () => {
+  assert.equal(new Set(historySavingCopy).size, historySavingCopy.length);
+  const used = new Set([...sources['next/workflow.js'], ...sources['next/app.js'], ...sources['task-view.js']]);
+  const declared = [...readNative('catalog-native.js').matchAll(/^\s*"([^"]+)":/gm)].map(match => match[1]);
+  for (const key of historySavingCopy) {
+    assert.ok(used.has(key), `history saving copy is not used by the interface: ${key}`);
+    assert.equal(declared.filter(name => name === key).length, 1, `catalog-native.js must declare exactly once: ${key}`);
+    checkRow(key, additions, 'catalog-native.js');
+    assert.doesNotMatch(key, /sealing|封存|事务|[;；]/i, key);
+    assert.doesNotMatch(additions[key][0], /seal|transaction|[;；]/i, key);
+    assert.doesNotMatch(additions[key][0], /\p{Script=Han}/u, key);
+  }
+  for (const key of historySavingShared) {
+    assert.ok(used.has(key), `shared label is no longer used: ${key}`);
+    checkRow(key, messages, 'shared label');
+  }
+});
+
+test('history saving copy resolves to the plan wording in Chinese and to the catalog row in English', async () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const {api} = await bootNative({cookie: `iphonebackup_lang=${locale}`, system: locale});
+    for (const key of historySavingCopy) {
+      const args = /\{0\}/.test(key) ? [3] : [];
+      const expected = (locale === 'en' ? additions[key][0] : key).replace('{0}', '3');
+      assert.equal(api.t(key, ...args), expected, `${locale}: ${key}`);
+    }
+    for (const key of historySavingShared) assert.equal(api.t(key), locale === 'en' ? messages[key][0] : key, `${locale}: ${key}`);
+  }
+});

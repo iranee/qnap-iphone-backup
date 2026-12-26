@@ -1,11 +1,11 @@
 {
-  "说明": "这里列的文件与上游逐字节相同，已随仓库存放，防止上游删库后无处可取。tools/fetch-upstream.py 可补齐缺失文件并核对 SHA-256；日后同步上游新版本时先更新本清单再替换文件。files 的键是仓库里的路径，值是 [压缩包内去掉顶层目录后的路径, SHA-256]。",
+  "说明": "这里列的文件与上游逐字节相同，已随仓库存放，防止上游删库后无处可取。tools/fetch-upstream.py 可补齐缺失文件并核对 SHA-256。同步上游新版本用它的 update，只换这里登记的文件，本地改过的不覆盖并移出清单。新引入的原样文件用 add 登记。files 的键是仓库里的路径，值是 [压缩包内去掉顶层目录后的路径, SHA-256]。",
   "sources": [
     {
       "name": "iosbackup",
-      "version": "v1.5.7",
-      "commit": "2d9631b408a3217cbb388bee7e22fb9d5d43f88a",
-      "url": "https://codeload.github.com/razeencheng/iosbackup/tar.gz/2d9631b408a3217cbb388bee7e22fb9d5d43f88a",
+      "version": "v1.6.1",
+      "commit": "3faf5b9b95384a151ea818b5849ec7e1275e9019",
+      "url": "https://codeload.github.com/razeencheng/iosbackup/tar.gz/3faf5b9b95384a151ea818b5849ec7e1275e9019",
       "files": {
         "source/iphonebackup/internal/app/backup_control_completion_test.go": [
           "internal/app/backup_control_completion_test.go",
@@ -27,6 +27,10 @@
           "internal/app/backup_export_test.go",
           "325fd84bc4e7944d51a68ef8cc6fc37c99fac45e0e60730c34ee124070396ac8"
         ],
+        "source/iphonebackup/internal/app/backup_handshake.go": [
+          "internal/app/backup_handshake.go",
+          "4b3df8e5cbba35824551191686f12d72533e98f9df2ec53f9e67f676bf15c381"
+        ],
         "source/iphonebackup/internal/app/backup_history_date_test.go": [
           "internal/app/backup_history_date_test.go",
           "cbe5808e99e7d280f97dd6f89e0bc7513ae2b817cab53603305c6e5827395d9b"
@@ -47,17 +51,9 @@
           "internal/app/backup_index_coordinator_test.go",
           "d1d9944eb7c588cbce4e46c9ff370db32fb0653fb8165c74c6b320d9250661e3"
         ],
-        "source/iphonebackup/internal/app/backup_index_online.go": [
-          "internal/app/backup_index_online.go",
-          "6e01af92b654ff05b0214690dd42e4a1f2433dfa00b01ecba750a2f6cf2353f3"
-        ],
         "source/iphonebackup/internal/app/backup_index_online_test.go": [
           "internal/app/backup_index_online_test.go",
           "325424b27bd1a68316b7aff469afed01d806df815db39fd29b390ea801f5b662"
-        ],
-        "source/iphonebackup/internal/app/backup_index_reader_test.go": [
-          "internal/app/backup_index_reader_test.go",
-          "096f8e6cce794af0ab924d0d9295f40245101e0b325d6f94b12cc52e288ffdff"
         ],
         "source/iphonebackup/internal/app/backup_index_routes_test.go": [
           "internal/app/backup_index_routes_test.go",
@@ -75,25 +71,13 @@
           "internal/app/backup_index_store_test.go",
           "3a40bdfdcd38747d4479f7d53b5d954557ef18640a2a8a0c7a36b1a03c430187"
         ],
-        "source/iphonebackup/internal/app/backup_index_types.go": [
-          "internal/app/backup_index_types.go",
-          "67591e6cc17aa9559834acac9e00b6111b7be7730254499a3e3fb40b1e9e2b5b"
-        ],
         "source/iphonebackup/internal/app/backup_job_integration_test.go": [
           "internal/app/backup_job_integration_test.go",
           "08f8571c936e782ebaaae73025d4fafa52edf62aae5e6293f656f87018856aeb"
         ],
-        "source/iphonebackup/internal/app/backup_jobs_pagination.go": [
-          "internal/app/backup_jobs_pagination.go",
-          "7e1eb39b97151a468a81d77e7e3bb9dd206e40be51a2a23e3ae203df6001d39c"
-        ],
         "source/iphonebackup/internal/app/backup_jobs_retention.go": [
           "internal/app/backup_jobs_retention.go",
           "e9adc48fb20b283375262b3bf489f575f5226db3b7a0063e3ebdfc8c5e74d937"
-        ],
-        "source/iphonebackup/internal/app/backup_keybag.go": [
-          "internal/app/backup_keybag.go",
-          "6230608ba7f6b1daa6b658421200cedc66382da3454be83f393a4eef6e81eff3"
         ],
         "source/iphonebackup/internal/app/backup_metadata_limit_test.go": [
           "internal/app/backup_metadata_limit_test.go",
@@ -193,7 +177,7 @@
         ],
         "source/iphonebackup/internal/backupstore/cancellation_test.go": [
           "internal/backupstore/cancellation_test.go",
-          "3bab2da817b3da1040dbeeea7b6291dda8ccec1d208e7ea42f46480df8accc32"
+          "cd66e6e22141496f70f3e7f187735f78bd56056d94a00311e6291c1d0ba2a759"
         ],
         "source/iphonebackup/internal/backupstore/capacity_darwin.go": [
           "internal/backupstore/capacity_darwin.go",
@@ -237,15 +221,15 @@
         ],
         "source/iphonebackup/internal/backupstore/mount_linux.go": [
           "internal/backupstore/mount_linux.go",
-          "936d46ac3ef4654142a93ccc18b8687ae4378c9ffebed872ee4eb10aaf200cfd"
+          "79ffe79d898d9adc22b0f0041b39ccb35dbc57dcd1f84423739b5894a6d74060"
         ],
         "source/iphonebackup/internal/backupstore/mount_other.go": [
           "internal/backupstore/mount_other.go",
-          "9dc131599c2c1bc3f347019e2fa5b6b6a469526aa47191f54303e5ade5ae7098"
+          "4c37ccf595f1ab25b82de19050bc6fe40b4aa727e48ad44142358f04156a6c24"
         ],
         "source/iphonebackup/internal/backupstore/recovery.go": [
           "internal/backupstore/recovery.go",
-          "47bfe449d1070eccdb4e1270a6356355baa14f542b87739ec931b97a270a9f40"
+          "952332b87fa89f0225a0feecc5797c79d920f7c94074839615d0f01352102d4d"
         ],
         "source/iphonebackup/internal/backupstore/recycle.go": [
           "internal/backupstore/recycle.go",
@@ -258,6 +242,14 @@
         "source/iphonebackup/internal/backupstore/review_test.go": [
           "internal/backupstore/review_test.go",
           "f7e8be8c8f0ef1b7450c43de87f279e6aff7348c09357642678ca79af48dda72"
+        ],
+        "source/iphonebackup/internal/backupstore/seal_engine_test.go": [
+          "internal/backupstore/seal_engine_test.go",
+          "93d316db7372b8a0e6bce7b79ea4bc308aef85c9cc1819d6791bacb54c42a6c6"
+        ],
+        "source/iphonebackup/internal/backupstore/sealing_preservation_test.go": [
+          "internal/backupstore/sealing_preservation_test.go",
+          "a4880f0f57d98d3b1e4347969d7a74ba07bd0af8e34bbddffdeb05da253cbb03"
         ],
         "source/iphonebackup/internal/backupstore/work_writer_test.go": [
           "internal/backupstore/work_writer_test.go",
@@ -285,11 +277,11 @@
         ],
         "source/iphonebackup/internal/buildinfo/buildinfo.go": [
           "internal/buildinfo/buildinfo.go",
-          "4666e42f0c6e18272206f0fbb33bf3dee24602cd171e0a28746543c773d9d0a5"
+          "81d2aa6c2f9ffd12ded8cdc31a2b39a8f8d3e86e8ce42ecee76650b9f73d5c13"
         ],
         "source/iphonebackup/internal/buildinfo/buildinfo_test.go": [
           "internal/buildinfo/buildinfo_test.go",
-          "95a075a6ca8f706de6ec1f94a09ef945dffd33b22055b73fb00208274b248ff4"
+          "008d615e7df7a788b7f6e546731d073a58c15c7a628727f2e4cef0eaef32d5c3"
         ],
         "source/iphonebackup/internal/i18n/cmd/gencodes/main.go": [
           "internal/i18n/cmd/gencodes/main.go",
@@ -351,13 +343,25 @@
           "internal/persistence/secrets_test.go",
           "9a4cf4134f182deb3e0d00bcfc49b23a5ffdbe249aa617793d047994ceb59b3f"
         ],
-        "source/iphonebackup/third_party/patches/libimobiledevice/afc-return-after-receive-error.patch": [
-          "third_party/patches/libimobiledevice/afc-return-after-receive-error.patch",
-          "510fe3af34a7d6ca2560c05a33ca0594678d7e2315a7cef16118834c9fff49ce"
+        "source/iphonebackup/third_party/patches/libimobiledevice-glue/linux-tcp-autotuning.patch": [
+          "third_party/patches/libimobiledevice-glue/linux-tcp-autotuning.patch",
+          "a575fc91d94b2d7edf9863fe7ce406f8e69a72afb6787dd363eb33806d77a1b0"
         ],
         "source/iphonebackup/third_party/patches/libimobiledevice/backup-activity-records.patch": [
           "third_party/patches/libimobiledevice/backup-activity-records.patch",
           "97c26e2377cbb98c31972171234a8e76813979482316b2157f72621fb724cd66"
+        ],
+        "source/iphonebackup/third_party/patches/libimobiledevice/backup-client-initialization.patch": [
+          "third_party/patches/libimobiledevice/backup-client-initialization.patch",
+          "be82df751ada80924d3f9d842a89f6d7f04c0bdcbbfb8c40dea98d5cc26925f9"
+        ],
+        "source/iphonebackup/third_party/patches/libimobiledevice/backup-handshake-diagnostics.patch": [
+          "third_party/patches/libimobiledevice/backup-handshake-diagnostics.patch",
+          "d503e93e259cd0de4664e2bb463d52501f9538abe064699f975da34f3b9ca5e1"
+        ],
+        "source/iphonebackup/third_party/patches/libimobiledevice/mobilebackup2-hello-cleanup.patch": [
+          "third_party/patches/libimobiledevice/mobilebackup2-hello-cleanup.patch",
+          "6f75105923bb7376a3940ab67491429e35626bcfac013b7b9e57e79a3e396c7b"
         ],
         "source/iphonebackup/third_party/patches/netmuxd/heartbeat-reconnect-after-sleep.patch": [
           "third_party/patches/netmuxd/heartbeat-reconnect-after-sleep.patch",
@@ -374,6 +378,14 @@
         "source/iphonebackup/third_party/patches/usbmuxd2/client-disconnect-exception.patch": [
           "third_party/patches/usbmuxd2/client-disconnect-exception.patch",
           "800829d5ee8b74f94fd6736dcf1f8cce23098bb45cb3e13d221721fe3836b717"
+        ],
+        "source/iphonebackup/tools/backup_handshake_library_test.c": [
+          "tools/backup_handshake_library_test.c",
+          "b38dfe4fd53ba699bc1a4ee1ef9a57bc96f3ff6afaf966275d354584486e0089"
+        ],
+        "source/iphonebackup/tools/backup_handshake_test.c": [
+          "tools/backup_handshake_test.c",
+          "5b3172184e499e862a1b0507d33914fbafeb09d8bb27a32da6b2aeac0a17e461"
         ],
         "source/iphonebackup/tools/ideviceassertion_protocol.c": [
           "tools/ideviceassertion_protocol.c",

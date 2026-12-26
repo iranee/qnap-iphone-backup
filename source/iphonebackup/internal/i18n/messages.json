@@ -89,6 +89,9 @@
     "api.pair_failed": "Pairing failed. Unlock the device, keep USB connected and retry.",
     "api.pair_timeout": "Timed out waiting for trust. Confirm on the device and retry.",
     "api.backup_stalled": "Backup stopped making progress. Check the device connection and retry.",
+    "api.backup_trust_session_failed": "The NAS could not establish a trusted session with the phone. Unlock the phone and retry. If this keeps failing, pair again over USB and tap Trust on the phone.",
+    "api.backup_service_unavailable": "The NAS could not reach the backup service on the phone. Unlock the phone, keep its screen on, and retry. If this keeps failing, restart the phone.",
+    "api.backup_handshake_incomplete": "The backup service on the phone did not finish its handshake. Reconnect the phone and retry. If this keeps failing, restart the phone.",
     "api.device_disconnected": "The device disconnected. Reconnect it and retry.",
     "api.backup_cancelled": "Backup was cancelled. Retry when the device is ready.",
     "api.storage_unavailable": "Backup storage is unavailable. Check free space and write access.",
@@ -102,7 +105,8 @@
     "api.backup_path_invalid": "The backup path is invalid. Check the backup settings.",
     "api.backup_delete_failed": "The backup could not be deleted. Check storage permissions and retry.",
     "api.backup_info_failed": "Backup information could not be read. Check the device connection and password.",
-    "api.backup_password_missing": "This backup is encrypted. Save its backup password in Encryption settings to list its files.",
+    "api.backup_password_missing": "This backup is encrypted. Save its backup password in Encryption settings before reading its details or file list.",
+    "api.backup_encrypted_query_unsupported": "This backup is encrypted, and the current tool cannot use a password to read its details or file list. This does not mean the saved backup password is wrong, so you do not need to change it.",
     "api.backup_password_incorrect": "The saved backup password is incorrect. Update it in Encryption settings.",
     "api.encryption_failed": "Encryption could not be changed. Check the device and password, then retry.",
     "api.password_change_failed": "The backup password could not be changed. Check the old password and retry.",
@@ -204,7 +208,11 @@
     "api.import_failed": "The import did not finish. Nothing was changed.",
     "api.import_done": "Imported. The backup files stay where they are.",
     "api.network_access_lan_only": "This app only accepts connections from the local network. Open it from your home network, or allow internet access in Settings → Access range.",
-    "api.app_updating": "The app is being updated. Retry in about a minute."
+    "api.app_updating": "The app is being updated. Retry in about a minute.",
+    "api.history_pending_work": "The previous backup has not finished being saved to history. Continue or resolve it on the device overview, then try again.",
+    "api.history_sealing_writeback_failed": "A disk write failed while saving this backup, so the data may be incomplete. Discard it, check the disk and free space, then back up again.",
+    "api.history_sealing_paused": "Saving this backup to history is paused. Choose Resume to pick up where it stopped.",
+    "api.history_sealing_not_discardable": "This backup cannot be discarded right now. Discarding is only available after saving has failed. Refresh to see the current status."
   },
   "zh-CN": {
     "api.operation_failed": "操作未能完成，请重试或查看服务日志。",
@@ -296,6 +304,9 @@
     "api.pair_failed": "配对失败，请确认设备已解锁并保持 USB 连接后重试。",
     "api.pair_timeout": "等待设备确认信任超时，请在设备上确认后重试。",
     "api.backup_stalled": "备份长时间没有进展，请检查设备连接后重试。",
+    "api.backup_trust_session_failed": "NAS 没能和手机建立受信任的连接，请解锁手机后重试，仍然失败时请通过 USB 重新配对并在手机上点“信任”。",
+    "api.backup_service_unavailable": "NAS 没能连上手机的备份服务，请解锁手机并保持亮屏后重试，仍然失败时请重启手机。",
+    "api.backup_handshake_incomplete": "手机的备份服务没有完成握手，请重新连接手机后重试，仍然失败时请重启手机。",
     "api.device_disconnected": "设备连接已中断，请重新连接后重试。",
     "api.backup_cancelled": "备份已取消，设备就绪后可重试。",
     "api.storage_unavailable": "备份存储不可用，请检查剩余空间和写入权限。",
@@ -309,7 +320,8 @@
     "api.backup_path_invalid": "备份路径异常，请检查备份设置。",
     "api.backup_delete_failed": "无法删除备份，请检查存储权限后重试。",
     "api.backup_info_failed": "无法读取备份信息，请检查设备连接和备份密码。",
-    "api.backup_password_missing": "此备份已加密，请在加密设置中保存备份密码后再读取文件清单。",
+    "api.backup_password_missing": "此备份已加密，请先在加密设置中保存备份密码，再读取备份信息或文件清单。",
+    "api.backup_encrypted_query_unsupported": "此备份已加密，当前工具还不能用密码读取它的备份信息或文件清单，这不代表已保存的备份密码有误，不需要修改密码。",
     "api.backup_password_incorrect": "已保存的备份密码不正确，请在加密设置中更新。",
     "api.encryption_failed": "无法更改加密设置，请检查设备和密码后重试。",
     "api.password_change_failed": "无法更改备份密码，请检查旧密码后重试。",
@@ -411,6 +423,10 @@
     "api.import_failed": "导入没有完成，原有内容没有改动。",
     "api.import_done": "已导入，备份文件留在原位置。",
     "api.network_access_lan_only": "已设为仅局域网访问。请在家里的网络中打开，或在“设置 → 访问范围”里改为允许外网访问。",
-    "api.app_updating": "应用正在更新，请一分钟后再试。"
+    "api.app_updating": "应用正在更新，请一分钟后再试。",
+    "api.history_pending_work": "上一次备份还没有整理保存完。请先在设备概览里继续或处理它，然后再试。",
+    "api.history_sealing_writeback_failed": "整理保存时磁盘写入出错，这份数据可能不完整。请丢弃它，检查磁盘和剩余空间后重新备份。",
+    "api.history_sealing_paused": "整理保存已暂停。点“继续”即可接着做。",
+    "api.history_sealing_not_discardable": "这次备份现在不能丢弃。只有整理保存失败之后才能丢弃，请刷新后查看当前状态。"
   }
 }

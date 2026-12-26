@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"iphonebackup/internal/backupstore"
+	"iphonebackup/internal/i18n"
 )
 
 type backupTransferDirectory struct {
@@ -40,6 +41,10 @@ func (app *application) holdBackupTransferSource(ctx context.Context, udid strin
 	if !udidPattern.MatchString(udid) {
 		return nil, backupstore.ErrInvalid
 	}
+	// 还有等待整理保存的备份时不切换保存位置。扫盘要在取配置锁之前做。
+	if err := app.sealingPendingWorkAdmission(ctx, udid); err != nil {
+		return nil, err
+	}
 	app.configPersistMu.Lock()
 	app.mu.Lock()
 	if err := app.deviceArchiveBlockedUnsafe(udid); err != nil {
@@ -57,6 +62,11 @@ func (app *application) holdBackupTransferSource(ctx context.Context, udid strin
 		app.mu.Unlock()
 		app.configPersistMu.Unlock()
 		return nil, errDeviceBusy
+	}
+	if app.sealing != nil && app.sealing.hasPendingOrActive(udid) {
+		app.mu.Unlock()
+		app.configPersistMu.Unlock()
+		return nil, newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork)
 	}
 	if err := app.connectionAdmissionUnsafe(nil); err != nil {
 		app.mu.Unlock()
@@ -94,6 +104,10 @@ func (app *application) holdBackupTransferSource(ctx context.Context, udid strin
 			retErr = errors.Join(retErr, source.Close())
 		}
 	}()
+	// 设备已经占住，后台续做进不来，这里再看一次盘上有没有等待整理保存的备份。
+	if err := app.sealingPendingWorkAdmission(ctx, udid); err != nil {
+		return nil, err
+	}
 	// Current readers must finish before either legacy trees or writable work are copied.
 	app.beginBackupIndexWrite(udid, cfg.BackupDirectory, false)
 	if err := ctx.Err(); err != nil {

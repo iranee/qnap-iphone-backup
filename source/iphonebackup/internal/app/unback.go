@@ -152,6 +152,13 @@ func (app *application) acquireLocalBackupOp(udid string, mutates ...bool) (stri
 	if !udidPattern.MatchString(udid) {
 		return "", nil, i18n.NewError(i18n.InvalidUDID, nil)
 	}
+	changed := len(mutates) > 0 && mutates[0]
+	if changed {
+		// 删除本地备份前确认没有待整理保存的备份。检查要读盘，放在取锁之前。
+		if err := app.checkDeviceSealingAdmission(app.rootCtx, udid, false, true); err != nil {
+			return "", nil, err
+		}
+	}
 	app.mu.Lock()
 	if err := app.deviceArchiveBlockedUnsafe(udid); err != nil {
 		app.mu.Unlock()
@@ -167,7 +174,7 @@ func (app *application) acquireLocalBackupOp(udid string, mutates ...bool) (stri
 		app.mu.Unlock()
 		return "", nil, errDeviceNotRegistered
 	}
-	if app.backupInProgress[udid] || app.checkInProgress[udid] {
+	if app.backupInProgress[udid] || app.sealingInProgress[udid] || app.checkInProgress[udid] {
 		app.mu.Unlock()
 		return "", nil, i18n.NewError(i18n.Busy, nil)
 	}
@@ -181,7 +188,15 @@ func (app *application) acquireLocalBackupOp(udid string, mutates ...bool) (stri
 	}
 	app.backupInProgress[udid] = true
 	app.mu.Unlock()
-	changed := len(mutates) > 0 && mutates[0]
+	if changed {
+		// 占住设备后再复核一次，挡住预检和占用之间插进来的备份。
+		if err := app.checkDeviceSealingAdmission(app.rootCtx, udid, false, true); err != nil {
+			app.mu.Lock()
+			delete(app.backupInProgress, udid)
+			app.mu.Unlock()
+			return "", nil, err
+		}
+	}
 	app.beginBackupIndexWrite(udid, root, changed)
 	app.broadcastStatus()
 	release := func() {

@@ -62,6 +62,8 @@ for name,entry in lock.items():
     if (patches/name).is_dir():
         ordered = (['observability.patch', 'heartbeat-reconnect-after-sleep.patch', 'restore-helper-binaries.patch']
                    if name == 'netmuxd' else sorted(p.name for p in (patches/name).glob('*.patch')))
+        # hello-cleanup 须先于 handshake-diagnostics，其余仍按文件名
+        ordered.sort(key=lambda n: n != 'mobilebackup2-hello-cleanup.patch')
         for filename in ordered:
             print('应用补丁：'+name+'/'+filename, flush=True)
             with (patches/name/filename).open('rb') as source:
@@ -107,6 +109,10 @@ gcc $CFLAGS -DHAVE_CONFIG_H -I/build/src/libimobiledevice -I/build/src/libimobil
 /opt/static/bin/idevicebackup2 --version | python3 -c 'import sys; assert "IOSBACKUP_BACKUP_TRANSFER_V1" in sys.stdin.read().splitlines()'
 gcc $CFLAGS -DHAVE_CONFIG_H -I/build/src/libimobiledevice -I/build/src/libimobiledevice/tools -I/build/src/libimobiledevice/include -I/build/src/libimobiledevice/common -static "$src/backup_activity_test.c" -o /project/verification/native-tests/backup_activity_test $($PKG_CONFIG --cflags --libs libimobiledevice-1.0 libimobiledevice-glue-1.0 libplist-2.0)
 /project/verification/native-tests/backup_activity_test > /project/verification/backup-activity-test.log 2>&1
+gcc $CFLAGS -DHAVE_CONFIG_H -I/build/src/libimobiledevice -I/build/src/libimobiledevice/tools -I/build/src/libimobiledevice/include -I/build/src/libimobiledevice/common -static "$src/backup_handshake_test.c" -o /project/verification/native-tests/backup_handshake_test $($PKG_CONFIG --cflags --libs libimobiledevice-1.0 libimobiledevice-glue-1.0 libplist-2.0)
+/project/verification/native-tests/backup_handshake_test > /project/verification/backup-handshake-test.log 2>&1
+gcc $CFLAGS -DHAVE_CONFIG_H -I/build/src/libimobiledevice -I/build/src/libimobiledevice/src -I/build/src/libimobiledevice/include -I/build/src/libimobiledevice/common -static "$src/backup_handshake_library_test.c" -o /project/verification/native-tests/backup_handshake_library_test $($PKG_CONFIG --cflags openssl) $($PKG_CONFIG --cflags --libs libplist-2.0)
+/project/verification/native-tests/backup_handshake_library_test > /project/verification/backup-handshake-library-test.log 2>&1
 gcc $CFLAGS -DHAVE_CONFIG_H -I/build/src/libimobiledevice -I/build/src/libimobiledevice/tools -I/build/src/libimobiledevice/include -I/build/src/libimobiledevice/common -static "$src/restore_preserve_test.c" -o /project/verification/native-tests/restore_preserve_test $($PKG_CONFIG --cflags --libs libimobiledevice-1.0 libimobiledevice-glue-1.0 libplist-2.0)
 /project/verification/native-tests/restore_preserve_test > /project/verification/restore-preserve-test.log 2>&1
 out=/project/x86_64/tools

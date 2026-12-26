@@ -110,7 +110,7 @@ func (m *backupIndexCoordinator) runOnlineCapture(ctx context.Context, c *backup
 	}
 	m.mu.Lock()
 	m.app.mu.RLock()
-	writing := m.app.backupInProgress[c.source.UDID] || m.app.checkInProgress[c.source.UDID]
+	writing := m.app.backupInProgress[c.source.UDID] || m.app.sealingInProgress[c.source.UDID] || m.app.checkInProgress[c.source.UDID]
 	m.app.mu.RUnlock()
 	if m.closed || m.epochs[c.source.UDID] != c.epoch || m.writes[c.source.UDID] != nil || writing || !m.configMatchesUnsafe(c.source) {
 		m.mu.Unlock()
@@ -168,7 +168,7 @@ func (a *backupListCacheAudit) checkLine() {
 		return
 	}
 	plain := ansiRE.ReplaceAllString(clean, "")
-	if !strings.Contains(plain, ",") && isProgressLine(plain) {
+	if isSkippableProgressRecord(plain) {
 		return
 	}
 	if strings.HasSuffix(clean, backupLogTruncatedMarker) || clean != raw || clean != plain || strings.ContainsRune(raw, '\b') {

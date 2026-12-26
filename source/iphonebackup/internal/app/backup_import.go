@@ -476,6 +476,14 @@ func (m *backupStorage) adopt(ctx context.Context, canonicalRoot, cleanRoot, udi
 	if len(work) != 0 {
 		return none, nil, errBackupImportIncomplete
 	}
+	// UncommittedWork 不含等待整理保存的备份，这里单独再看一次，有就同样不收编。
+	sealing, err := store.SealingWork()
+	if err != nil {
+		return none, nil, err
+	}
+	if len(sealing) != 0 {
+		return none, nil, errBackupImportIncomplete
+	}
 	catalog, err := store.Snapshot()
 	if err != nil {
 		return none, nil, err
@@ -624,6 +632,10 @@ func (app *application) importedConfig(c backupImportCandidate) backupConfig {
 }
 
 func (app *application) applyBackupImport(ctx context.Context, path, udid, password string) (backupImportCandidate, error) {
+	// 这台设备还有等待整理保存的备份时不接受导入。扫盘要在取配置锁之前做。
+	if err := app.sealingPendingWorkAdmission(ctx, udid); err != nil {
+		return backupImportCandidate{}, err
+	}
 	app.configPersistMu.Lock()
 	defer app.configPersistMu.Unlock()
 	found, err := app.inspectImportFolder(ctx, path, false)
@@ -650,6 +662,9 @@ func (app *application) applyBackupImport(ctx context.Context, path, udid, passw
 		return c, err
 	}
 	defer release()
+	if app.sealingController().hasPendingOrActive(udid) {
+		return c, newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork)
+	}
 	cfg := app.importedConfig(c)
 	roots, err := app.backupDirectoryRoots()
 	if err != nil {
@@ -755,6 +770,10 @@ func (app *application) handleBackupImportApply(w http.ResponseWriter, r *http.R
 	defer cancel()
 	c, err := app.applyBackupImport(ctx, path, udid, password)
 	if err != nil {
+		if _, _, ok := historyAdmissionHTTPStatus(err); ok {
+			writeHistoryAdmissionError(w, err, i18n.ImportFailed)
+			return
+		}
 		code := importErrorCode(err)
 		status := http.StatusConflict
 		if code == i18n.ImportFailed {

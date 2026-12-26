@@ -110,7 +110,7 @@ func validBackupJobSummary(summary backupJobSummary) bool {
 		return false
 	}
 	switch summary.HistoryState {
-	case "", "not_enabled", "preparing", "saved", "pending", "failed", "uncertain", "not_saved":
+	case "", "not_enabled", "preparing", "saved", "pending", "paused", "failed", "uncertain", "not_saved":
 	default:
 		return false
 	}

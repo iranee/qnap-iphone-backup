@@ -246,59 +246,303 @@ func TestHistoryLegacyMigrationRecoversAfterRename(t *testing.T) {
 	assertHistoryLegacyMoved(t, a, legacy, inode)
 }
 
-func TestHistoryLegacyMigrationRetriesSealingCommit(t *testing.T) {
-	a := historyTestApp(t)
-	legacy, inode := historyLegacyFixture(t, a)
-	blocker := ""
-	registry := a.generationRegistry()
-	// 导入代际登记位于移动之后、提交之前：此时占住描述符位置，提交在 sealing 意图落盘后失败。
-	registry.write = func(path string, data []byte, mode os.FileMode) error {
-		if blocker == "" {
-			st, err := a.backupStorage.deviceState("CONTROL")
-			if err != nil {
-				return err
-			}
-			if st.MigratingWork == "" {
-				return persistence.WriteFileAtomic(path, data, mode)
-			}
-			storePath, err := a.backupStorage.historyStorePath(st.MigratingStore)
-			if err != nil {
-				return err
-			}
-			blocker = filepath.Join(storePath, "descriptors", st.MigratingWork+".json")
-			if err = os.Mkdir(blocker, 0700); err != nil {
-				return err
-			}
-		}
-		return persistence.WriteFileAtomic(path, data, mode)
-	}
-	if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) || blocker == "" {
-		t.Fatalf("sealing failure not reached: %v", err)
-	}
-	registry.write = nil
+// historyMigratingPhase 读取迁移事务当前所处的阶段。
+func historyMigratingPhase(t *testing.T, a *application) string {
+	t.Helper()
 	st, parent := historyMigratingWorkDir(t, a)
 	tx, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(parent)), "transactions", st.MigratingWork+".json"))
 	if err != nil || !json.Valid(tx) {
 		t.Fatal(err)
 	}
 	var phase struct{ Phase string }
-	if err = json.Unmarshal(tx, &phase); err != nil || phase.Phase != "sealing" {
-		t.Fatalf("commit did not stop in sealing: %s", tx)
+	if err = json.Unmarshal(tx, &phase); err != nil {
+		t.Fatalf("unreadable migration transaction: %s", tx)
 	}
-	// 描述符位置不是一致的文件时不能退回 work，来源保持不动。
-	if err = a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) {
-		t.Fatalf("inconsistent descriptor accepted: %v", err)
+	return phase.Phase
+}
+
+// 迁移提交中断后必须能原地重试，期间迁移引用和唯一来源（原 inode）不动，也不发布版本。
+// 引擎现在把刷盘和复核放在意图之前，所以按中断位置分两种情况：
+// 描述符位置在提交前已被占：意图之前就被拒绝，事务仍是 work，没有留下任何不可逆痕迹。
+// 意图落盘之后写描述符失败：事务停在 sealing，重试先把意图退回 work 再提交。
+func TestHistoryLegacyMigrationRetriesSealingCommit(t *testing.T) {
+	t.Run("descriptor-blocked-before-intent", func(t *testing.T) {
+		a := historyTestApp(t)
+		legacy, inode := historyLegacyFixture(t, a)
+		blocker := ""
+		registry := a.generationRegistry()
+		// 导入代际登记位于移动之后、提交之前：此时占住描述符位置。
+		registry.write = func(path string, data []byte, mode os.FileMode) error {
+			if blocker == "" {
+				st, err := a.backupStorage.deviceState("CONTROL")
+				if err != nil {
+					return err
+				}
+				if st.MigratingWork == "" {
+					return persistence.WriteFileAtomic(path, data, mode)
+				}
+				storePath, err := a.backupStorage.historyStorePath(st.MigratingStore)
+				if err != nil {
+					return err
+				}
+				blocker = filepath.Join(storePath, "descriptors", st.MigratingWork+".json")
+				if err = os.Mkdir(blocker, 0700); err != nil {
+					return err
+				}
+			}
+			return persistence.WriteFileAtomic(path, data, mode)
+		}
+		if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) || blocker == "" {
+			t.Fatalf("blocked commit not reached: %v", err)
+		}
+		registry.write = nil
+		_, parent := historyMigratingWorkDir(t, a)
+		// 被占的描述符位置在写入意图之前就被发现，事务不能前进到 sealing。
+		if phase := historyMigratingPhase(t, a); phase != "work" {
+			t.Fatalf("blocked commit left phase %q, want work", phase)
+		}
+		// 描述符位置不是一致的文件时不能继续，来源保持不动。
+		if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) {
+			t.Fatalf("inconsistent descriptor accepted: %v", err)
+		}
+		if got := historyInode(t, filepath.Join(parent, "CONTROL", "payload")); got != inode || len(historyPoints(t, a)) != 0 {
+			t.Fatal("blocked retry changed the only source")
+		}
+		if phase := historyMigratingPhase(t, a); phase != "work" {
+			t.Fatalf("blocked retry left phase %q, want work", phase)
+		}
+		if err := os.Remove(blocker); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); err != nil {
+			t.Fatal(err)
+		}
+		assertHistoryLegacyMoved(t, a, legacy, inode)
+	})
+	t.Run("descriptor-fails-after-intent", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("directory permissions do not stop root, the descriptor write cannot be made to fail")
+		}
+		a := historyTestApp(t)
+		legacy, inode := historyLegacyFixture(t, a)
+		descriptors := ""
+		registry := a.generationRegistry()
+		// 描述符目录只读：提交前的存在性检查照常通过，意图写进 transactions 之后写描述符失败。
+		registry.write = func(path string, data []byte, mode os.FileMode) error {
+			if descriptors == "" {
+				st, err := a.backupStorage.deviceState("CONTROL")
+				if err != nil {
+					return err
+				}
+				if st.MigratingWork == "" {
+					return persistence.WriteFileAtomic(path, data, mode)
+				}
+				storePath, err := a.backupStorage.historyStorePath(st.MigratingStore)
+				if err != nil {
+					return err
+				}
+				descriptors = filepath.Join(storePath, "descriptors")
+				if err = os.Chmod(descriptors, 0500); err != nil {
+					return err
+				}
+			}
+			return persistence.WriteFileAtomic(path, data, mode)
+		}
+		t.Cleanup(func() {
+			if descriptors != "" {
+				_ = os.Chmod(descriptors, 0700)
+			}
+		})
+		if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) || descriptors == "" {
+			t.Fatalf("sealing failure not reached: %v", err)
+		}
+		registry.write = nil
+		st, parent := historyMigratingWorkDir(t, a)
+		if phase := historyMigratingPhase(t, a); phase != "sealing" {
+			t.Fatalf("commit did not stop in sealing: %q", phase)
+		}
+		unchanged := func(step string) {
+			t.Helper()
+			if got := historyInode(t, filepath.Join(parent, "CONTROL", "payload")); got != inode || len(historyPoints(t, a)) != 0 {
+				t.Fatalf("%s changed the only source", step)
+			}
+			if now, _ := historyMigratingWorkDir(t, a); now.MigratingStore != st.MigratingStore || now.MigratingWork != st.MigratingWork {
+				t.Fatalf("%s changed the migration reference: %+v", step, now)
+			}
+		}
+		unchanged("stopped commit")
+		// 目录仍然只读：重试把意图退回 work 后再次停在同一处，不丢数据也不发布。
+		if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) {
+			t.Fatalf("retry on read-only descriptors: %v", err)
+		}
+		if phase := historyMigratingPhase(t, a); phase != "sealing" {
+			t.Fatalf("second stop left phase %q, want sealing", phase)
+		}
+		unchanged("second stopped commit")
+		// 描述符位置不是一致的文件时不能退回 work，来源保持不动。
+		if err := os.Chmod(descriptors, 0700); err != nil {
+			t.Fatal(err)
+		}
+		blocker := filepath.Join(descriptors, st.MigratingWork+".json")
+		if err := os.Mkdir(blocker, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) {
+			t.Fatalf("inconsistent descriptor accepted: %v", err)
+		}
+		if phase := historyMigratingPhase(t, a); phase != "sealing" {
+			t.Fatalf("inconsistent descriptor moved phase to %q", phase)
+		}
+		unchanged("blocked retry")
+		if err := os.Remove(blocker); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); err != nil {
+			t.Fatal(err)
+		}
+		assertHistoryLegacyMoved(t, a, legacy, inode)
+	})
+}
+
+// 迁移走复制分支（可写当前备份受保留清单保护）时，提交在意图落盘后中断会把迁移自己的副本留在 sealing。
+// 底层不再直接删除这个阶段的事务，重新开启和改为关闭两条路都必须先把意图退回再丢弃副本，
+// 不能卡在冲突上，受保护的来源始终不动。
+func TestHistoryMigrationCopyDiscardsSealingCopy(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("directory permissions do not stop root, the descriptor write cannot be made to fail")
 	}
-	if got := historyInode(t, filepath.Join(parent, "CONTROL", "payload")); got != inode || len(historyPoints(t, a)) != 0 {
-		t.Fatal("blocked retry changed the only source")
+	for _, name := range []string{"retry-enable", "switch-to-disable"} {
+		t.Run(name, func(t *testing.T) {
+			a := historyTestApp(t)
+			_, inode := historyLegacyFixture(t, a)
+			registry := a.generationRegistry()
+			if _, err := registry.historyGeneration("CONTROL", ""); err != nil {
+				t.Fatal(err)
+			}
+			registry.write = func(string, []byte, os.FileMode) error { return syscall.EIO }
+			if err := a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, syscall.EIO) {
+				t.Fatalf("import stop not reached: %v", err)
+			}
+			registry.write = nil
+			disabled := backupstore.Policy{Count: 3}
+			if err := a.saveHistoryPolicy("CONTROL", disabled, true); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.applyHistoryPolicy(context.Background(), "CONTROL", disabled, nil); err != nil {
+				t.Fatal(err)
+			}
+			source, err := a.backupStorage.deviceState("CONTROL")
+			if err != nil || source.Phase != "disabled" || source.WritableID == "" {
+				t.Fatalf("writable source fixture: %+v, %v", source, err)
+			}
+			preservedWorkTestSave(t, a.backupStorage, []historyWorkReference{{StoreID: source.WritableStore, WorkID: source.WritableID}})
+			sourceStore, err := a.backupStorage.store(source.WritableStore)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sourceWork, err := sourceStore.WorkLocation(source.WritableID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sourceIntact := func(step string) {
+				t.Helper()
+				data, err := os.ReadFile(filepath.Join(sourceWork.Directory, "payload"))
+				if err != nil || string(data) != "legacy" || historyInode(t, filepath.Join(sourceWork.Directory, "payload")) != inode {
+					t.Fatalf("%s changed the protected source: %q, %v", step, data, err)
+				}
+				if !a.backupStorage.preservedHistoryWork(source.WritableStore, source.WritableID) {
+					t.Fatalf("%s dropped the preserved reference", step)
+				}
+			}
+			descriptors := ""
+			// 迁移引用落盘发生在复制和提交之前：此时把描述符目录改成只读，
+			// 提交前的存在性检查照常通过，意图写进 transactions 之后写描述符失败。
+			a.backupStorage.write = func(path string, data []byte, mode os.FileMode) error {
+				var loc historyLocations
+				if err := json.Unmarshal(data, &loc); err != nil {
+					return err
+				}
+				if st := loc.Devices["CONTROL"]; descriptors == "" && st.MigratingWork != "" {
+					for _, store := range loc.Stores {
+						if store.ID == st.MigratingStore {
+							descriptors = filepath.Join(store.Path, "descriptors")
+							if err := os.Chmod(descriptors, 0500); err != nil {
+								return err
+							}
+						}
+					}
+				}
+				return persistence.WriteFileAtomic(path, data, mode)
+			}
+			t.Cleanup(func() {
+				if descriptors != "" {
+					_ = os.Chmod(descriptors, 0700)
+				}
+			})
+			if err = a.saveHistoryPolicy("CONTROL", historyEnabledPolicy, true); err != nil {
+				t.Fatal(err)
+			}
+			if err = a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) || descriptors == "" {
+				t.Fatalf("sealing failure not reached: %v", err)
+			}
+			st, copyDir := historyMigratingWorkDir(t, a)
+			if st.MigratingWork == source.WritableID {
+				t.Fatal("migration consumed the preserved work instead of copying it")
+			}
+			if phase := historyMigratingPhase(t, a); phase != "sealing" {
+				t.Fatalf("commit did not stop in sealing: %q", phase)
+			}
+			sourceIntact("stopped commit")
+			if name == "switch-to-disable" {
+				a.backupStorage.write = nil
+				if err = os.Chmod(descriptors, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err = a.saveHistoryPolicy("CONTROL", disabled, true); err != nil {
+					t.Fatal(err)
+				}
+				if err = a.applyHistoryPolicy(context.Background(), "CONTROL", disabled, nil); err != nil {
+					t.Fatalf("disable stuck on the sealing copy: %v", err)
+				}
+				now, err := a.backupStorage.deviceState("CONTROL")
+				if err != nil || now.Phase != "disabled" || now.MigratingWork != "" || now.WritableStore != source.WritableStore || now.WritableID != source.WritableID {
+					t.Fatalf("disable did not return to the protected source: %+v, %v", now, err)
+				}
+				if _, err = os.Lstat(copyDir); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("migration copy not discarded", err)
+				}
+				if len(historyPoints(t, a)) != 0 {
+					t.Fatal("discarded copy was published")
+				}
+				sourceIntact("disable")
+				return
+			}
+			// 目录仍然只读：重试必须能丢弃上次的副本重新复制，并再次停在同一处，而不是返回冲突。
+			if err = a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); !errors.Is(err, backupstore.ErrUncertain) || errors.Is(err, backupstore.ErrConflict) {
+				t.Fatalf("retry stuck on the sealing copy: %v", err)
+			}
+			if now, _ := historyMigratingWorkDir(t, a); now.MigratingStore != st.MigratingStore || now.MigratingWork != st.MigratingWork {
+				t.Fatalf("retry changed the migration reference: %+v", now)
+			}
+			sourceIntact("retry")
+			a.backupStorage.write = nil
+			if err = os.Chmod(descriptors, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err = a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); err != nil {
+				t.Fatal(err)
+			}
+			now, err := a.backupStorage.deviceState("CONTROL")
+			if err != nil || !now.MigrationDone || now.MigratingWork != "" {
+				t.Fatalf("migration not finished: %+v, %v", now, err)
+			}
+			points := historyPoints(t, a)
+			if _, ok := points[st.MigratingWork]; !ok || len(points) != 1 {
+				t.Fatalf("copy not published as the imported point: %+v", points)
+			}
+			sourceIntact("finished migration")
+		})
 	}
-	if err = os.Remove(blocker); err != nil {
-		t.Fatal(err)
-	}
-	if err = a.applyHistoryPolicy(context.Background(), "CONTROL", historyEnabledPolicy, nil); err != nil {
-		t.Fatal(err)
-	}
-	assertHistoryLegacyMoved(t, a, legacy, inode)
 }
 
 // 关闭时沿用已移动的 work，不能去缺失的原目录复制。

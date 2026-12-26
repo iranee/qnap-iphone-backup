@@ -66,7 +66,7 @@ func (app *application) deviceRemovalBlock(udid string) error {
 // deviceRemovalBusyUnsafe 判断是否已有设备任务占用该 UDID。
 // 调用方必须已持有 app.mu。
 func (app *application) deviceRemovalBusyUnsafe(udid string) bool {
-	return app.backupInProgress[udid] || app.pairingInProgress[udid] || app.liveMediaReaders[udid] > 0 ||
+	return app.backupInProgress[udid] || app.sealingInProgress[udid] || app.pairingInProgress[udid] || app.liveMediaReaders[udid] > 0 ||
 		app.networkRegistrations[udid] ||
 		app.checkInProgress[udid] ||
 		app.activeDeviceCommands[udid] != nil
@@ -75,7 +75,7 @@ func (app *application) deviceRemovalBusyUnsafe(udid string) bool {
 // deviceRemovalDataBusyUnsafe 只认真正读写设备数据的任务。
 // 配对校验不写手机数据，不能挡住未配对设备的归档；配对发布另有 deviceRemovalBlockedUnsafe 守护。
 func (app *application) deviceRemovalDataBusyUnsafe(udid string) bool {
-	return app.backupInProgress[udid] || app.liveMediaReaders[udid] > 0 ||
+	return app.backupInProgress[udid] || app.sealingInProgress[udid] || app.liveMediaReaders[udid] > 0 ||
 		app.networkRegistrations[udid] ||
 		app.checkInProgress[udid] ||
 		app.activeDeviceCommands[udid] != nil
@@ -86,6 +86,20 @@ func (app *application) deviceRemovalDataBusyUnsafe(udid string) bool {
 func (app *application) removeDevice(udid string) (time.Time, error) {
 	if !udidPattern.MatchString(udid) {
 		return time.Time{}, i18n.NewError(i18n.InvalidUDID, nil)
+	}
+
+	// 有待整理保存的备份时不让移除：已移除的设备不参与自动续做，也不能暂停、重试、丢弃，
+	// 那份备份会一直停在原地。检查要读盘，放在取配置锁之前。已移除的设备重复移除不受影响，
+	// 存储读不出也不拦，移除本身不动任何备份数据。
+	app.mu.RLock()
+	alreadyRemoved := app.isDeviceRemovedUnsafe(udid)
+	app.mu.RUnlock()
+	if !alreadyRemoved {
+		if err := app.sealingPendingWorkAdmission(app.rootCtx, udid); err != nil {
+			// 盘上有而后台还没接手时，顺手叫醒续做循环。
+			app.sealingController().wake()
+			return time.Time{}, err
+		}
 	}
 
 	app.configPersistMu.Lock()
@@ -115,6 +129,11 @@ func (app *application) removeDevice(udid string) (time.Time, error) {
 	if app.deviceRemovalDataBusyUnsafe(udid) {
 		app.mu.Unlock()
 		return time.Time{}, errDeviceBusy
+	}
+	// 这里持有 app.mu，只能直接读协调器字段，复核预检之后才出现的待整理保存。
+	if app.sealing != nil && app.sealing.hasPendingOrActive(udid) {
+		app.mu.Unlock()
+		return time.Time{}, newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork)
 	}
 	if app.deviceRemovalPending == nil {
 		app.deviceRemovalPending = make(map[string]bool)
@@ -151,6 +170,8 @@ func (app *application) removeDevice(udid string) (time.Time, error) {
 		app.mu.Lock()
 		delete(app.deviceRemovalPending, udid)
 		app.mu.Unlock()
+		// 移除没成功，设备重新可用。续做循环在移除期间会跳过这台设备，这里叫醒它重新看一遍。
+		app.sealingController().wake()
 		return time.Time{}, fmt.Errorf("save device removal state: %w", err)
 	}
 
@@ -173,6 +194,13 @@ func (app *application) removeDevice(udid string) (time.Time, error) {
 func (app *application) forgetDevice(ctx context.Context, udid string) error {
 	if !udidPattern.MatchString(udid) {
 		return i18n.NewError(i18n.InvalidUDID, nil)
+	}
+
+	// 有待整理保存的备份时不让忘记设备：配置一删，那份备份就没人接着处理了。
+	// 检查要读盘，放在取配置锁之前。
+	if err := app.sealingPendingWorkAdmission(ctx, udid); err != nil {
+		app.sealingController().wake()
+		return err
 	}
 
 	app.configPersistMu.Lock()
@@ -203,6 +231,11 @@ func (app *application) forgetDevice(ctx context.Context, udid string) error {
 		app.mu.Unlock()
 		return errDeviceBusy
 	}
+	// 这里持有 app.mu，只能直接读协调器字段，复核预检之后才出现的待整理保存。
+	if app.sealing != nil && app.sealing.hasPendingOrActive(udid) {
+		app.mu.Unlock()
+		return newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork)
+	}
 	if app.deviceRemovalPending == nil {
 		app.deviceRemovalPending = make(map[string]bool)
 	}
@@ -219,6 +252,8 @@ func (app *application) forgetDevice(ctx context.Context, udid string) error {
 		app.mu.Lock()
 		delete(app.deviceRemovalPending, udid)
 		app.mu.Unlock()
+		// 没忘成，设备重新可用，叫醒续做循环重新看一遍。
+		app.sealingController().wake()
 	}
 
 	if current != nil && current.IsOnline && current.Connection == connectionTypeDesc(connectTypeUSB) {
@@ -281,10 +316,17 @@ func (app *application) restoreRemovedDevice(udid string) error {
 		app.mu.Unlock()
 		return errDiscoveryRequired
 	}
+	// 接口约定有待整理保存的备份时恢复设备也返回 409。这里持有 app.mu，只读协调器的内存状态。
+	// 已移除的设备在上面就按原有规则返回了，不会走到这里。
+	if app.sealing != nil && app.sealing.hasPendingOrActive(udid) {
+		app.mu.Unlock()
+		return newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork)
+	}
 	if app.devices[udid] == nil {
 		app.devices[udid] = restoredOfflineDevice(*config)
 	}
 	app.mu.Unlock()
+	app.sealingController().wake()
 	return nil
 }
 

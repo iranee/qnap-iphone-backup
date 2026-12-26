@@ -116,7 +116,7 @@ func (app *application) acquireRestoreSelection(selection restoreSelection) (*de
 		if blocked != nil || app.devices[id] == nil && app.configs[id] == nil {
 			return nil, nil, restoreProblem("restore_device_unavailable", "所选设备已移除或不可用，请重新选择。", 409)
 		}
-		if app.backupInProgress[id] || app.pairingInProgress[id] || app.checkInProgress[id] || app.liveMediaReaders[id] > 0 || app.historyReviewInProgress[id] {
+		if app.backupInProgress[id] || app.sealingInProgress[id] || app.pairingInProgress[id] || app.checkInProgress[id] || app.liveMediaReaders[id] > 0 || app.historyReviewInProgress[id] {
 			return nil, nil, restoreProblem("restore_device_busy", "来源或目标正在使用，请等待当前任务结束并关闭手机浏览后重试。", 409)
 		}
 	}

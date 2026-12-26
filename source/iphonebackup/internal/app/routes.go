@@ -574,6 +574,11 @@ func writeDeviceRemovalError(w http.ResponseWriter, status int, code string) {
 }
 
 func writeDeviceRemovalOperationError(w http.ResponseWriter, err error) {
+	// 有待整理保存的备份时按通用形状返回：code 是带 api. 前缀的长码，error_code 是短码。
+	if _, _, ok := historyAdmissionHTTPStatus(err); ok {
+		writeHistoryAdmissionError(w, err, i18n.OperationFailed)
+		return
+	}
 	switch {
 	case errors.Is(err, errDeviceNotFound):
 		writeDeviceRemovalError(w, http.StatusNotFound, "not_found")
@@ -876,6 +881,10 @@ func (app *application) handleBackup(w http.ResponseWriter, r *http.Request) {
 		if translated, ok := err.(*i18n.Error); ok && translated.Code == i18n.BackupBusy {
 			payload["error_code"] = "backup_busy"
 		}
+		// 有待整理保存的备份时带上短码，状态码仍是 409。
+		if status, code, ok := historyAdmissionHTTPStatus(err); ok && status == http.StatusConflict {
+			payload["error_code"] = code
+		}
 		writeJSON(w, http.StatusConflict, payload)
 		return
 	}
@@ -938,6 +947,26 @@ func (app *application) handleSaveConfig(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		delete(rawFields, "manual_min_battery_level")
+	}
+
+	// 改备份位置前先确认这台设备没有待整理保存的备份。检查要读盘，必须放在取配置锁之前。
+	// 这里按当前配置预判这次请求会不会改位置，取锁之后再按最终结果复核。
+	directoryAdmitted := false
+	app.mu.RLock()
+	probe := cloneBackupConfig(app.configs[udid])
+	app.mu.RUnlock()
+	if probe != nil {
+		probeDirectory := probe.BackupDirectory
+		if err := mergeBackupConfig(probe, rawFields); err == nil {
+			app.applyBackupConfigDefaults(probe)
+			if probe.BackupDirectory != probeDirectory {
+				if err := app.checkDeviceSealingAdmission(r.Context(), udid, false, !probe.History.Enabled); err != nil {
+					writeHistoryAdmissionError(w, err, i18n.HistoryUnavailable)
+					return
+				}
+				directoryAdmitted = true
+			}
+		}
 	}
 
 	app.configPersistMu.Lock()
@@ -1019,6 +1048,16 @@ func (app *application) handleSaveConfig(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		defer release()
+		// 位置确实要改而取锁前没做过准入，说明配置在这期间被别的请求改过，让请求方重试。
+		if !directoryAdmitted {
+			writeError(w, http.StatusConflict, i18n.Busy)
+			return
+		}
+		// 占住设备后按内存状态复核一次，挡住预检之后才出现的待整理保存。这里持有配置锁，不能扫盘。
+		if app.sealingController().hasPendingOrActive(udid) {
+			writeHistoryAdmissionError(w, newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork), i18n.HistoryUnavailable)
+			return
+		}
 	}
 	if nested {
 		if ok, err := app.checkDirectory(candidate.BackupDirectory); err != nil || !ok {
@@ -1481,6 +1520,11 @@ func (app *application) handleBackupInfo(w http.ResponseWriter, r *http.Request)
 
 	out, err := app.BackupInfo(r.Context(), udid)
 	if err != nil {
+		// 加密备份查询明确错误直接返回 409 稳定错误码；其他非密码故障（如离线/无备份）保留磁盘 size_human 降级。
+		if isEncryptedBackupQueryError(err) {
+			writeOperationError(w, http.StatusConflict, err, i18n.BackupInfoFailed)
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{
 			"udid": udid, "info": "", "size_human": sizeHuman,
 		})
@@ -1629,9 +1673,19 @@ func (app *application) handleEncryption(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, i18n.EncryptionPasswordRequired)
 		return
 	}
+	if err := app.checkDeviceSealingAdmission(r.Context(), udid, false, true); err != nil {
+		writeHistoryAdmissionError(w, err, i18n.OperationFailed)
+		return
+	}
 	device, _, release, err := app.acquireDeviceOp(udid)
 	if err != nil {
 		writeOperationError(w, http.StatusConflict, err, i18n.OperationFailed)
+		return
+	}
+	// 占住设备后再复核一次，挡住预检和占用之间插进来的备份。
+	if err := app.checkDeviceSealingAdmission(r.Context(), udid, false, true); err != nil {
+		release()
+		writeHistoryAdmissionError(w, err, i18n.OperationFailed)
 		return
 	}
 	app.startNativeOperation(w, udid, "encryption", encryptionOpTimeout, release, func(ctx context.Context) error {
@@ -1670,9 +1724,19 @@ func (app *application) handleChangePassword(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusBadRequest, i18n.PasswordsRequired)
 		return
 	}
+	if err := app.checkDeviceSealingAdmission(r.Context(), udid, false, true); err != nil {
+		writeHistoryAdmissionError(w, err, i18n.OperationFailed)
+		return
+	}
 	device, _, release, err := app.acquireDeviceOp(udid)
 	if err != nil {
 		writeOperationError(w, http.StatusConflict, err, i18n.OperationFailed)
+		return
+	}
+	// 占住设备后再复核一次，挡住预检和占用之间插进来的备份。
+	if err := app.checkDeviceSealingAdmission(r.Context(), udid, false, true); err != nil {
+		release()
+		writeHistoryAdmissionError(w, err, i18n.OperationFailed)
 		return
 	}
 	app.startNativeOperation(w, udid, "password", encryptionOpTimeout, release, func(ctx context.Context) error {

@@ -134,6 +134,12 @@ func (app *application) checkAndBackup(udid string, config backupConfig, deviceS
 		return
 	}
 
+	// 配对探测前先看有没有待整理保存的备份或不可用的存储，有就静默跳过，不重复刷日志。
+	// 只对已打开但状态不确定的库做一次设备独占下的在线恢复。
+	if !app.schedulerSealingReady(udid) {
+		return
+	}
+
 	// 到期检查先验证信任。离线/超时不触发配对，也不产生备份失败通知。
 	device.Connection = deviceStatus.Connection
 	device.IsOnline = deviceStatus.IsOnline

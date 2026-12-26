@@ -142,7 +142,7 @@ func (app *application) liveListPoll(udid, operation, id, dir, token string, ref
 		}
 	}
 	// Only new work needs read admission. Existing polls never borrow a lease.
-	if app.backupInProgress[udid] || app.pairingInProgress[udid] || app.checkInProgress[udid] || app.networkRegistrations[udid] || app.activeDeviceCommands[udid] != nil || app.liveMediaReaders[udid] >= 3 {
+	if app.backupInProgress[udid] || app.sealingInProgress[udid] || app.pairingInProgress[udid] || app.checkInProgress[udid] || app.networkRegistrations[udid] || app.activeDeviceCommands[udid] != nil || app.liveMediaReaders[udid] >= 3 {
 		return liveListResult{}, i18n.NewError(i18n.Busy, nil)
 	}
 	if task == nil && len(s.entries) >= liveListLimit {

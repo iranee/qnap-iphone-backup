@@ -9,6 +9,7 @@ import (
 	"iphonebackup/internal/persistence"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 )
@@ -29,20 +30,86 @@ type historyLocations struct {
 	PreservedWork []historyWorkReference        `json:"preserved_work,omitempty"`
 }
 type backupStorage struct {
-	plistLimit  plistReadLimit
-	recovery    map[string]backupstore.RecoveryReport
-	mu          sync.Mutex
-	uncertain   bool
-	registry    string
-	locations   historyLocations
-	stores      map[string]*backupstore.Store
-	unavailable map[string]error
-	slot        chan struct{}
-	write       func(string, []byte, os.FileMode) error
+	plistLimit    plistReadLimit
+	recovery      map[string]backupstore.RecoveryReport
+	mu            sync.Mutex
+	uncertain     bool
+	registry      string
+	locations     historyLocations
+	stores        map[string]*backupstore.Store
+	unavailable   map[string]error
+	recoverFailed map[string]bool
+	// stagedWork 是进程内存里的保护表，与持久清单 locations.PreservedWork（见 preservedHistoryWork）不是一回事。
+	stagedWork map[string]map[string]stagedWorkRecord
+	slot       chan struct{}
+	write      func(string, []byte, os.FileMode) error
 }
 
 func newBackupStorage(registry string, limit plistReadLimit) *backupStorage {
-	return &backupStorage{plistLimit: limit, recovery: map[string]backupstore.RecoveryReport{}, registry: registry, slot: make(chan struct{}, 1), stores: map[string]*backupstore.Store{}, unavailable: map[string]error{}, locations: historyLocations{Schema: 1}}
+	return &backupStorage{
+		plistLimit:    limit,
+		recovery:      map[string]backupstore.RecoveryReport{},
+		registry:      registry,
+		slot:          make(chan struct{}, 1),
+		stores:        map[string]*backupstore.Store{},
+		unavailable:   map[string]error{},
+		recoverFailed: map[string]bool{},
+		stagedWork:    map[string]map[string]stagedWorkRecord{},
+		locations:     historyLocations{Schema: 1},
+	}
+}
+
+// stagedWork 仅在当前进程内存中登记首次 StageSealing 失败的已完成副本，
+// 防止同进程在线恢复或回收误删，不落盘额外 sidecar 文件。
+// 它对应上游的 preservedWork；本地改名以免与持久清单 PreservedWork 混淆。
+func (m *backupStorage) markStagedWorkRecord(rec stagedWorkRecord) {
+	if rec.StoreID == "" || rec.WorkID == "" {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.stagedWork == nil {
+		m.stagedWork = map[string]map[string]stagedWorkRecord{}
+	}
+	if m.stagedWork[rec.StoreID] == nil {
+		m.stagedWork[rec.StoreID] = map[string]stagedWorkRecord{}
+	}
+	m.stagedWork[rec.StoreID][rec.WorkID] = rec
+}
+
+func (m *backupStorage) clearStagedWork(storeID, workID string) {
+	if storeID == "" || workID == "" {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.stagedWork[storeID] != nil {
+		delete(m.stagedWork[storeID], workID)
+		if len(m.stagedWork[storeID]) == 0 {
+			delete(m.stagedWork, storeID)
+		}
+	}
+}
+
+func (m *backupStorage) isStagedWork(storeID, workID string) bool {
+	if storeID == "" || workID == "" {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.stagedWork[storeID][workID]
+	return ok
+}
+
+func (m *backupStorage) storePath(id string) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, loc := range m.locations.Stores {
+		if loc.ID == id {
+			return loc.Path, true
+		}
+	}
+	return "", false
 }
 func (m *backupStorage) load(ctx context.Context) error {
 	m.mu.Lock()
@@ -94,6 +161,11 @@ func (m *backupStorage) load(ctx context.Context) error {
 		if err != nil {
 			if store != nil {
 				_ = store.Close()
+				// Open 成功但 Recover 失败说明磁盘上存在真实库，绝不能被空纪元关闭历史例外放行。
+				if m.recoverFailed == nil {
+					m.recoverFailed = map[string]bool{}
+				}
+				m.recoverFailed[location.ID] = true
 			}
 			m.unavailable[location.ID] = err
 			continue
@@ -505,6 +577,8 @@ func (app *application) recoverBackupStorage(ctx context.Context) error {
 		_ = storage.close()
 		return err
 	}
+	// 整理保存的暂停、失败和可疑标记只在内存里，重新载入存储时一律清空，由下面的扫描重新登记为排队。
+	app.sealingController().reset()
 	for udid := range storage.locations.Devices {
 		if _, err := storage.reconcileHistoryLatest(udid); err != nil {
 			if storage.uncertain {
@@ -519,9 +593,34 @@ func (app *application) recoverBackupStorage(ctx context.Context) error {
 			return fmt.Errorf("retain uncommitted backup work: %w", err)
 		}
 	}
+	// 存储可用之后，把盘上没有生命周期引用的待整理保存事务登记进内存快照，交给后台自动续做。
+	// 只存在于库登记而没有设备登记的设备同样要覆盖。
+	udidSet := make(map[string]struct{}, len(storage.locations.Devices)+len(storage.locations.Stores))
+	for udid := range storage.locations.Devices {
+		udidSet[udid] = struct{}{}
+	}
+	for _, loc := range storage.locations.Stores {
+		udidSet[loc.UDID] = struct{}{}
+	}
+	udids := make([]string, 0, len(udidSet))
+	for udid := range udidSet {
+		udids = append(udids, udid)
+	}
+	sort.Strings(udids)
+	for _, udid := range udids {
+		scan, err := storage.scanSealingWork(ctx, udid, false)
+		if err != nil {
+			continue
+		}
+		for _, point := range scan.Sealing {
+			app.addWarnLog(udid, fmt.Sprintf("event=backup.history_sealing_work_preserved store_id=%s work_id=%s job_id=%s", point.StoreID, point.ID, point.JobID))
+		}
+		app.seedSealingSnapshots(udid, scan.Sealing, scan.StagedWork)
+	}
 	app.mu.Lock()
 	app.backupStorage = storage
 	app.mu.Unlock()
+	app.sealingController().wake()
 	for id, err := range storage.unavailable {
 		app.addErrorLog("SYSTEM", fmt.Sprintf("event=backup.history_store_unavailable store_id=%s error=%v", id, err))
 	}

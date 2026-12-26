@@ -183,11 +183,21 @@ func (app *application) handleBackupTransferStart(w http.ResponseWriter, r *http
 		return
 	}
 
+	// 还有等待整理保存的备份时不切换保存位置。扫盘在取 app.mu 之前做，锁内只看内存状态。
+	if err := app.sealingPendingWorkAdmission(r.Context(), udid); err != nil {
+		writeHistoryAdmissionError(w, err, i18n.OperationFailed)
+		return
+	}
 	run := &backupTransferRun{destination: destination, phase: transferPhasePreparing}
 	app.mu.Lock()
 	if err := app.deviceRemovalBlockedUnsafe(udid); err != nil {
 		app.mu.Unlock()
 		writeOperationError(w, http.StatusConflict, err, i18n.OperationFailed)
+		return
+	}
+	if app.sealing != nil && app.sealing.hasPendingOrActive(udid) {
+		app.mu.Unlock()
+		writeHistoryAdmissionError(w, newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork), i18n.OperationFailed)
 		return
 	}
 	if app.backupTransfers[udid] != nil || app.deviceRemovalBusyUnsafe(udid) {

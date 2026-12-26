@@ -21,6 +21,17 @@ static int test_fsync(int);
 #define mobilebackup2_version_exchange test_exchange
 #define mobilebackup2_send_request test_request
 #define mobilebackup2_receive_message test_message
+#define lockdownd_get_value test_value
+#define lockdownd_client_free test_lockdown_free
+#define np_client_free test_np_free
+#define np_observe_notifications test_np_observe
+#define np_set_notify_callback test_np_callback
+#define np_post_notification test_np_post
+#define afc_client_free test_afc_free
+#define afc_file_open test_afc_open
+#define afc_get_file_info_plist test_afc_info
+#define afc_remove_path test_afc_remove
+#define mobilebackup2_client_free test_mb_free
 #define remove test_remove
 #define write test_write
 #define fsync test_fsync
@@ -41,6 +52,17 @@ static int test_fsync(int);
 #undef mobilebackup2_version_exchange
 #undef mobilebackup2_send_request
 #undef mobilebackup2_receive_message
+#undef lockdownd_get_value
+#undef lockdownd_client_free
+#undef np_client_free
+#undef np_observe_notifications
+#undef np_set_notify_callback
+#undef np_post_notification
+#undef afc_client_free
+#undef afc_file_open
+#undef afc_get_file_info_plist
+#undef afc_remove_path
+#undef mobilebackup2_client_free
 #undef remove
 #undef write
 #undef fsync
@@ -88,21 +110,37 @@ mobilebackup2_error_t test_receive_raw(mobilebackup2_client_t c, char *p, uint32
     return n?MOBILEBACKUP2_E_SUCCESS:MOBILEBACKUP2_E_MUX_ERROR;
 }
 idevice_error_t test_new_device(idevice_t *d, const char *id, enum idevice_options opts)
-{ (void)id; (void)opts; device_calls++; *d=NULL; return cli_mode?IDEVICE_E_SUCCESS:IDEVICE_E_NO_DEVICE; }
+{ (void)id; (void)opts; device_calls++; *d=cli_mode?(idevice_t)(uintptr_t)1:NULL; return cli_mode?IDEVICE_E_SUCCESS:IDEVICE_E_NO_DEVICE; }
 idevice_error_t test_device_free(idevice_t d) { (void)d; return IDEVICE_E_SUCCESS; }
 unsigned int test_device_version(idevice_t d) { (void)d; return 0x120000; }
 lockdownd_error_t test_handshake(idevice_t d, lockdownd_client_t *c, const char *label)
-{ (void)d; (void)label; *c=NULL; return LOCKDOWN_E_SUCCESS; }
+{ (void)d; (void)label; *c=(lockdownd_client_t)(uintptr_t)1; return LOCKDOWN_E_SUCCESS; }
+/* 不提供设备属性，结果与原先空句柄时相同 */
+lockdownd_error_t test_value(lockdownd_client_t c, const char *domain, const char *key, plist_t *p)
+{ (void)c; (void)domain; (void)key; (void)p; return LOCKDOWN_E_INVALID_ARG; }
 lockdownd_error_t test_start_service(lockdownd_client_t c, const char *id, lockdownd_service_descriptor_t *s)
 { (void)c; (void)id; *s=calloc(1,sizeof(**s)); CHECK(*s); (*s)->port=1; return LOCKDOWN_E_SUCCESS; }
 lockdownd_error_t test_start_service_escrow(lockdownd_client_t c, const char *id, lockdownd_service_descriptor_t *s)
 { return test_start_service(c,id,s); }
 np_error_t test_np_new(idevice_t d, lockdownd_service_descriptor_t s, np_client_t *c)
-{ (void)d; (void)s; *c=NULL; return NP_E_SUCCESS; }
+{ (void)d; (void)s; *c=(np_client_t)(uintptr_t)1; return NP_E_SUCCESS; }
 afc_error_t test_afc_new(idevice_t d, lockdownd_service_descriptor_t s, afc_client_t *c)
-{ (void)d; (void)s; *c=NULL; return AFC_E_SUCCESS; }
+{ (void)d; (void)s; *c=(afc_client_t)(uintptr_t)1; return AFC_E_SUCCESS; }
 mobilebackup2_error_t test_mb_new(idevice_t d, lockdownd_service_descriptor_t s, mobilebackup2_client_t *c)
-{ (void)d; (void)s; *c=NULL; return MOBILEBACKUP2_E_SUCCESS; }
+{ (void)d; (void)s; *c=(mobilebackup2_client_t)(uintptr_t)1; return MOBILEBACKUP2_E_SUCCESS; }
+/* 上游初始化要求各句柄非空，这里给占位值，并替换会用到它们的调用 */
+lockdownd_error_t test_lockdown_free(lockdownd_client_t c) { (void)c; return LOCKDOWN_E_SUCCESS; }
+np_error_t test_np_free(np_client_t c) { (void)c; return NP_E_SUCCESS; }
+np_error_t test_np_observe(np_client_t c, const char **names) { (void)c; (void)names; return NP_E_SUCCESS; }
+np_error_t test_np_callback(np_client_t c, np_notify_cb_t cb, void *data) { (void)c; (void)cb; (void)data; return NP_E_SUCCESS; }
+np_error_t test_np_post(np_client_t c, const char *name) { (void)c; (void)name; return NP_E_SUCCESS; }
+afc_error_t test_afc_free(afc_client_t c) { (void)c; return AFC_E_SUCCESS; }
+/* 不模拟设备上的文件，同步锁句柄保持 0，主流程仍走原来的无锁路径 */
+afc_error_t test_afc_open(afc_client_t c, const char *name, afc_file_mode_t mode, uint64_t *handle)
+{ (void)c; (void)name; (void)mode; (void)handle; return AFC_E_OBJECT_NOT_FOUND; }
+afc_error_t test_afc_info(afc_client_t c, const char *path, plist_t *p) { (void)c; (void)path; *p=NULL; return AFC_E_OBJECT_NOT_FOUND; }
+afc_error_t test_afc_remove(afc_client_t c, const char *path) { (void)c; (void)path; return AFC_E_OBJECT_NOT_FOUND; }
+mobilebackup2_error_t test_mb_free(mobilebackup2_client_t c) { (void)c; return MOBILEBACKUP2_E_SUCCESS; }
 mobilebackup2_error_t test_exchange(mobilebackup2_client_t c, double versions[], char count, double *version)
 { (void)c; (void)versions; (void)count; *version=2.1; return MOBILEBACKUP2_E_SUCCESS; }
 mobilebackup2_error_t test_request(mobilebackup2_client_t c, const char *req, const char *target, const char *source, plist_t options)

@@ -34,7 +34,7 @@ func (app *application) acquireDeviceOp(udid string) (device *device, dir string
 	if err := app.deviceRemovalBlockedUnsafe(udid); err != nil {
 		return nil, "", nil, err
 	}
-	if app.backupInProgress[udid] || app.pairingInProgress[udid] || app.checkInProgress[udid] || app.liveMediaReaders[udid] > 0 {
+	if app.backupInProgress[udid] || app.sealingInProgress[udid] || app.pairingInProgress[udid] || app.checkInProgress[udid] || app.liveMediaReaders[udid] > 0 {
 		return nil, "", nil, i18n.NewError(i18n.Busy, nil)
 	}
 	dev, ok := app.devices[udid]
@@ -73,12 +73,19 @@ func (app *application) SetBackupEncryption(ctx context.Context, udid string, en
 	if enable && (app.secretStore == nil || !app.secretStore.Available()) {
 		return errEncryptionUnavailable
 	}
+	if err := app.checkDeviceSealingAdmission(ctx, udid, false, true); err != nil {
+		return err
+	}
 
 	device, _, release, err := app.acquireDeviceOp(udid)
 	if err != nil {
 		return err
 	}
 	defer release()
+	// 占住设备后再复核一次，挡住预检和占用之间插进来的备份。
+	if err := app.checkDeviceSealingAdmission(ctx, udid, false, true); err != nil {
+		return err
+	}
 	return app.setBackupEncryptionAcquired(ctx, device, udid, enable, password)
 }
 
@@ -128,12 +135,19 @@ func (app *application) ChangeBackupPassword(ctx context.Context, udid, oldPw, n
 	if app.secretStore == nil || !app.secretStore.Available() {
 		return errEncryptionUnavailable
 	}
+	if err := app.checkDeviceSealingAdmission(ctx, udid, false, true); err != nil {
+		return err
+	}
 
 	device, _, release, err := app.acquireDeviceOp(udid)
 	if err != nil {
 		return err
 	}
 	defer release()
+	// 占住设备后再复核一次，挡住预检和占用之间插进来的备份。
+	if err := app.checkDeviceSealingAdmission(ctx, udid, false, true); err != nil {
+		return err
+	}
 	return app.changeBackupPasswordAcquired(ctx, device, udid, oldPw, newPw)
 }
 

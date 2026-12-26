@@ -38,7 +38,7 @@ try {
             throw "正式 WebUI 缺少或为空：$Relative；请直接维护 shared/webui，构建不会从源码镜像覆盖。"
         }
     }
-    $Flags = "-s -w -X iphonebackup/internal/buildinfo.Version=$Version -X iphonebackup/internal/buildinfo.BuildDate=$BuildDate -X iphonebackup/internal/buildinfo.Commit=2d9631b408a3217cbb388bee7e22fb9d5d43f88a -X iphonebackup/internal/buildinfo.Description=QNAP-x86_64-static-build"
+    $Flags = "-s -w -X iphonebackup/internal/buildinfo.Version=$Version -X iphonebackup/internal/buildinfo.BuildDate=$BuildDate -X iphonebackup/internal/buildinfo.Commit=3faf5b9b95384a151ea818b5849ec7e1275e9019 -X iphonebackup/internal/buildinfo.Description=QNAP-x86_64-static-build"
     & $Go build -trimpath -ldflags $Flags -o (Join-Path $Project 'x86_64\bin\iphonebackup') ./cmd/iphonebackup
     if ($LASTEXITCODE -ne 0) { throw 'Go 主程序编译失败。' }
     & $Go vet ./...

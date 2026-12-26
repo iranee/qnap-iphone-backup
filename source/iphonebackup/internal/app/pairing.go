@@ -43,7 +43,7 @@ func (app *application) pairingNotificationUnsafe(d *device, state *deviceOperat
 	if alert.failures < 3 {
 		alert.failures++
 	}
-	if alert.notified || alert.failures < 3 || now.Sub(alert.since) < 5*time.Minute || app.backupInProgress[d.UDID] {
+	if alert.notified || alert.failures < 3 || now.Sub(alert.since) < 5*time.Minute || app.backupInProgress[d.UDID] || app.sealingInProgress[d.UDID] {
 		return nil
 	}
 	alert.notified = true

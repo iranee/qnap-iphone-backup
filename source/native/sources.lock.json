@@ -43,10 +43,10 @@
   },
   "libimobiledevice": {
     "name": "libimobiledevice",
-    "url": "https://codeload.github.com/libimobiledevice/libimobiledevice/tar.gz/fa0f79190142bc309307967c058f89c1b36eb6b8",
+    "url": "https://codeload.github.com/libimobiledevice/libimobiledevice/tar.gz/9d5151f2200f7cc52a2c243df30106b71dfca429",
     "archive": "libimobiledevice.tar.gz",
-    "ref": "fa0f79190142bc309307967c058f89c1b36eb6b8",
-    "sha256": "66de8b4a77f5b54d35780471ecfc89d8e38d0781c9fb5190e0a44bb5de7d3b30"
+    "ref": "9d5151f2200f7cc52a2c243df30106b71dfca429",
+    "sha256": "b91f69a06b83d34fd45b5b0fc050c3121510944fbd80e0f98403113b651a3c4f"
   },
   "libgeneral": {
     "name": "libgeneral",

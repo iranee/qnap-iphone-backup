@@ -214,11 +214,15 @@ type application struct {
 	uiCatalog               map[string]map[string]string
 	uiCatalogScript         []byte
 	backupInProgress        map[string]bool // 备份及其他互斥操作共用的占用标志
+	sealingInProgress       map[string]bool // mu 保护；后台整理保存与丢弃收尾的独占标志（不显示为正在连接设备备份）
 	restoreTargets          map[string]bool // mu 保护；正在被还原写入的手机，期间不读它的信息、不开 USB 发现窗口
 	pairingInProgress       map[string]bool // mu 保护；允许 pair 的流程独占设备，直到子进程退出
 	historyReviewInProgress map[string]bool // 仅用于区分历史检查的界面状态
 	startupState            string
 	backupStorage           *backupStorage
+	sealing                 *sealingCoordinator // 惰性创建；持 mu 时只能直接读字段，不能调 sealingController()
+	sealingWorkers          sync.WaitGroup
+	sealingBusyRetryDelay   time.Duration
 	backupGenerations       *generationStore
 	backupJobRecords        *backupJobStore
 	restoreInitMu           sync.Mutex
@@ -323,6 +327,8 @@ func newApplicationWithRuntime(ctx context.Context, cfg runtimeConfig) *applicat
 		csrfManager:                  newEphemeralCSRFManager(),
 		sseLimiter:                   newSSELimiter(defaultSSEGlobalLimit, defaultSSEPerIPLimit),
 		backupInProgress:             make(map[string]bool),
+		sealingInProgress:            make(map[string]bool),
+		sealing:                      newSealingCoordinator(),
 		restoreTargets:               make(map[string]bool),
 		checkInProgress:              make(map[string]bool),
 		deviceOperationStates:        make(map[string]deviceOperationState),

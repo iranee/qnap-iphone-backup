@@ -264,6 +264,9 @@ func (app *application) run(parent context.Context) error {
 	historyErr := app.recoverBackupStorage(ctx)
 	if historyErr != nil {
 		app.addErrorLog("SYSTEM", fmt.Sprintf("event=backup.storage_initialization_failed error=%v", historyErr))
+	} else {
+		// 启动恢复时由底层直接发布完成的历史点，补写对应任务记录与最近备份时间（只前进不后退）。
+		app.backfillStartupRecoveredPoints()
 	}
 	defer func() {
 		if app.backupStorage != nil {
@@ -300,6 +303,8 @@ func (app *application) run(parent context.Context) error {
 		app.mu.Unlock()
 		app.closeBackupIndex()
 		workers.Wait()
+		// 前台与后台的整理保存、丢弃收尾都在根上下文取消后尽快停在可续做的位置，等它们退出再关存储。
+		app.sealingWorkers.Wait()
 		app.restoreSubmitMu.Lock()
 		app.restoreWorkers.Wait()
 		app.restoreSubmitMu.Unlock()
@@ -316,6 +321,7 @@ func (app *application) run(parent context.Context) error {
 	app.broadcastStatus()
 	if historyErr == nil {
 		startWorker(app.autoBackupScheduler)
+		startWorker(app.historySealingResumeLoop)
 	}
 
 	// 启动 SSE 事件总线 + 中央状态轮询（实时推送设备状态给浏览器）

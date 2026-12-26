@@ -1,6 +1,6 @@
 --- a/tools/idevicebackup2.c
 +++ b/tools/idevicebackup2.c
-@@ -126,8 +126,16 @@
+@@ -127,8 +127,16 @@
  	return result;
  }
  
@@ -18,7 +18,7 @@
  static int passcode_requested = 0;
  
  #define PRINT_VERBOSE(min_level, ...) if (verbose >= min_level) { printf(__VA_ARGS__); };
-@@ -162,7 +170,11 @@
+@@ -163,7 +171,11 @@
  
  static void notify_cb(const char *notification, void *userdata)
  {
@@ -31,16 +31,49 @@
  		return;
  	}
  	if (!strcmp(notification, NP_SYNC_CANCEL_REQUEST)) {
-@@ -178,6 +190,8 @@
- 		PRINT_VERBOSE(1, "Unhandled notification '%s' (TODO: implement)\n", notification);
+@@ -180,6 +192,8 @@
  	}
  }
-+
-+#include "backup_prepare.h"
  
++#include "backup_prepare.h"
++
  static void mobilebackup_afc_get_file_contents(afc_client_t afc, const char *filename, char **data, uint64_t *size)
  {
-@@ -2017,6 +2031,9 @@
+ 	if (!afc || !data || !size) {
+@@ -1963,6 +1977,7 @@
+ 				*np_out = NULL;
+ 			}
+ 			if (np_strict) {
++				if (iosbk_prepare_enabled) iosbk_prepare_fail();
+ 				goto fail;
+ 			}
+ 		} else {
+@@ -1986,6 +2001,7 @@
+ 				np_client_free(*np_out);
+ 				*np_out = NULL;
+ 				if (np_strict) {
++					if (iosbk_prepare_enabled) iosbk_prepare_fail();
+ 					goto fail;
+ 				}
+ 			} else {
+@@ -1998,6 +2014,7 @@
+ 					np_client_free(*np_out);
+ 					*np_out = NULL;
+ 					if (np_strict) {
++						if (iosbk_prepare_enabled) iosbk_prepare_fail();
+ 						goto fail;
+ 					}
+ 				} else if (diag) {
+@@ -2123,6 +2140,8 @@
+ 	return 0;
+ 
+ fail:
++	/* 主动关闭通知连接时可能收到空回调，先标记收尾，不算等待中断 */
++	if (iosbk_prepare_enabled) __atomic_store_n(&iosbk_prepare_teardown, 1, __ATOMIC_RELAXED);
+ 	if (service) {
+ 		lockdownd_service_descriptor_free(service);
+ 		service = NULL;
+@@ -2250,6 +2269,9 @@
  			print_usage(argc, argv, 0);
  			return 0;
  		case 'v':
@@ -50,7 +83,7 @@
  			printf("%s %s\n", TOOL_NAME, PACKAGE_VERSION);
  			return 0;
  		case OPT_SYSTEM:
-@@ -2154,6 +2171,8 @@
+@@ -2387,6 +2409,8 @@
  	}
  
  	iosbk_steps_start(cmd);
@@ -59,31 +92,7 @@
  
  	/* verify options */
  	if (cmd == -1) {
-@@ -2308,7 +2327,7 @@
- 		iosbk_step(IOSBK_STEP_NOTIFICATION_CONNECTION, IOSBK_STEP_BEGIN);
- 		np_error_t np_result = np_client_new(device, service, &np);
- 		iosbk_step_result(IOSBK_STEP_NOTIFICATION_CONNECTION, np_result == NP_E_SUCCESS && np);
--		np_set_notify_callback(np, notify_cb, NULL);
-+		np_error_t callback_result = np_set_notify_callback(np, notify_cb, NULL);
- 		const char *noties[7] = {
- 			NP_SYNC_CANCEL_REQUEST,
- 			NP_SYNC_SUSPEND_REQUEST,
-@@ -2318,7 +2337,13 @@
- 			"com.apple.LocalAuthentication.ui.dismissed",
- 			NULL
- 		};
--		np_observe_notifications(np, noties);
-+		np_error_t observe_result = np_observe_notifications(np, noties);
-+		if (iosbk_prepare_enabled && (np_result != NP_E_SUCCESS || !np ||
-+		    callback_result != NP_E_SUCCESS || observe_result != NP_E_SUCCESS)) {
-+			iosbk_prepare_fail();
-+			cmd = CMD_LEAVE;
-+			goto checkpoint;
-+		}
- 	} else {
- 		printf("ERROR: Could not start service %s: %s\n", NP_SERVICE_NAME, lockdownd_strerror(ldret));
- 		cmd = CMD_LEAVE;
-@@ -2386,6 +2411,8 @@
+@@ -2556,6 +2580,8 @@
  			goto checkpoint;
  		}
  
@@ -92,7 +101,7 @@
  		/* verify existing Info.plist */
  		if (info_path && (stat(info_path, &st) == 0) && cmd != CMD_CLOUD) {
  			PRINT_VERBOSE(1, "Reading Info.plist from backup.\n");
-@@ -2457,21 +2484,24 @@
+@@ -2627,21 +2653,24 @@
  			case CMD_BACKUP:
  			PRINT_VERBOSE(1, "Starting backup...\n");
  
@@ -129,7 +138,7 @@
  			}
  
  			/* TODO: check domain com.apple.mobile.backup key RequiresEncrypt and WillEncrypt with lockdown */
-@@ -2487,19 +2517,28 @@
+@@ -2657,19 +2686,28 @@
  				fprintf(stderr, "Failed to generate Info.plist - aborting\n");
  				cmd = CMD_LEAVE;
  			}
@@ -165,7 +174,7 @@
  			if (willEncrypt) {
  				PRINT_VERBOSE(1, "Backup will be encrypted.\n");
  			} else {
-@@ -2512,10 +2551,12 @@
+@@ -2682,10 +2720,12 @@
  			if (opts)
  				plist_free(opts);
  			if (err == MOBILEBACKUP2_E_SUCCESS) {
@@ -182,13 +191,10 @@
  				}
  				if (device_version >= IDEVICE_DEVICE_VERSION(16,1,0)) {
  					/* let's wait 2 second to see if the device passcode is requested */
-@@ -2763,6 +2804,16 @@
- 				} else if (mberr != MOBILEBACKUP2_E_SUCCESS) {
- 					PRINT_VERBOSE(0, "ERROR: Could not receive from mobilebackup2 (%d)\n", mberr);
- 					quit_flag++;
-+					goto files_out;
-+				}
-+
+@@ -2936,6 +2976,16 @@
+ 					goto files_out;
+ 				}
+ 
 +				/* The pending message and all device clients/locks stay alive here. */
 +				if (iosbk_prepare_before_dispatch(message, dlmsg, &backup_directory,
 +				    &info_path, &info_plist, udid, cmd_flags & CMD_FLAG_FORCE_FULL_BACKUP,
@@ -196,10 +202,13 @@
 +					operation_ok = 0;
 +					result_code = -1;
 +					quit_flag = 1;
- 					goto files_out;
- 				}
- 
-@@ -3016,6 +3067,7 @@
++					goto files_out;
++				}
++
+ 				if (!strcmp(dlmsg, "DLMessageDownloadFiles")) {
+ 					/* device wants to download files from the computer */
+ 					mb2_set_overall_progress_from_message(message, dlmsg);
+@@ -3186,6 +3236,7 @@
  				}
  			} while (1);
  
@@ -207,8 +216,8 @@
  			plist_free(message);
  			free(dlmsg);
  
-@@ -3126,6 +3178,11 @@
- 		lockdown = NULL;
+@@ -3292,6 +3343,11 @@
+ 		}
  	}
  
 +	if (iosbk_prepare_enabled) {
@@ -219,7 +228,7 @@
  	if (lockdown) {
  		lockdownd_client_free(lockdown);
  		lockdown = NULL;
-@@ -3157,6 +3214,12 @@
+@@ -3323,6 +3379,12 @@
  		free(udid);
  		udid = NULL;
  	}

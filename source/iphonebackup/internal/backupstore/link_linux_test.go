@@ -355,3 +355,34 @@ func TestReadyRecoveryToleratesLinkChurn(t *testing.T) {
 		t.Fatalf("prepared point not published: %+v %v", c.Points, err)
 	}
 }
+
+func TestSealToleratesLinkChurnBetweenPasses(t *testing.T) {
+	for _, name := range []string{"Info.plist", "aa/file"} {
+		t.Run(name, func(t *testing.T) {
+			s := storeFixture(t)
+			w, p := preparePoint(t, s)
+			if err := os.MkdirAll(filepath.Join(w.Directory, "aa"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(w.Directory, "aa", "file"), []byte("object"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			churned := false
+			s.step = func(step string) error {
+				if step == "data.after" {
+					time.Sleep(50 * time.Millisecond)
+					linkTestChurn(t, filepath.Join(w.Directory, filepath.FromSlash(name)))
+					churned = true
+				}
+				return nil
+			}
+			saved, err := s.Commit(context.Background(), w.ID, p)
+			if err != nil || !churned {
+				t.Fatalf("seal treated link churn as a change: churned=%v err=%v", churned, err)
+			}
+			if got := linkTestRead(t, filepath.Join(s.path, "objects", saved.ID, s.identity.UDID, filepath.FromSlash(name))); got == "" {
+				t.Fatal("published file is empty")
+			}
+		})
+	}
+}

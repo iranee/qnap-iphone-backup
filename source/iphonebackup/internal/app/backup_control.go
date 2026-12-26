@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"iphonebackup/internal/i18n"
@@ -28,7 +29,9 @@ type backupJob struct {
 	device                            *device
 	config                            *backupConfig
 	release                           func()
+	workerDone                        func()
 	result                            error
+	failureDiag                       *backupFailureDiagnostic
 	resultSet, finished, stopAccepted bool
 	commandFinished                   bool
 }
@@ -74,6 +77,11 @@ func (app *application) beginBackupJob(udid, connection, sessionID string, autom
 	if connection != "" {
 		d.Connection = connection
 	}
+	// 同步预检：盘上已有待整理保存的备份时立即拒绝，不必等任务启动后才失败。这里没有持任何锁。
+	// 库读不出等情况留给 prepareBackupHistory 在设备独占下恢复和判断。
+	if err := app.sealingPendingWorkAdmission(app.rootCtx, udid); err != nil {
+		return nil, err
+	}
 	if !app.backupSem.tryAcquire() {
 		return nil, i18n.NewError(i18n.BackupBusy, nil)
 	}
@@ -94,8 +102,13 @@ func (app *application) beginBackupJob(udid, connection, sessionID string, autom
 	if err := app.deviceRemovalBlockedUnsafe(udid); err != nil {
 		return nil, err
 	}
-	if app.backupInProgress[udid] || app.pairingInProgress[udid] || app.liveMediaReaders[udid] > 0 {
+	if app.backupInProgress[udid] || app.sealingInProgress[udid] || app.pairingInProgress[udid] || app.liveMediaReaders[udid] > 0 {
 		return nil, errDeviceBusy
+	}
+	// 这里持有 app.mu，只能读协调器的内存状态，不能调 sealingController()（它要拿 app.mu）
+	// 也不能调会扫盘的 checkDeviceSealingAdmission。落盘状态的准入在 prepareBackupHistory 里做。
+	if app.sealing != nil && app.sealing.hasPendingOrActive(udid) {
+		return nil, newHistoryAdmissionError(i18n.HistoryPendingWork, errHistoryPendingWork)
 	}
 	if err := app.connectionAdmissionUnsafe(d); err != nil {
 		return nil, err
@@ -113,8 +126,16 @@ func (app *application) beginBackupJob(udid, connection, sessionID string, autom
 	if sessionID == "" {
 		sessionID = newBackupSessionID()
 	}
+	if app.connectionClosed || (app.rootCtx != nil && app.rootCtx.Err() != nil) {
+		return nil, errConnectionUnavailable
+	}
 	ctx, cancel := context.WithCancelCause(app.rootCtx)
-	job := &backupJob{request: request, startedAt: app.nowTime(), id: sessionID, udid: udid, automatic: automatic, ctx: ctx, cancel: cancel, device: d, config: cfg, release: release}
+	// 持 app.mu 且确认未关停后登记到 sealingWorkers，finishBackupJob 写完终态才 Done。
+	// 关停时要等前台整理保存停在可续做的位置，也避免任务终态记录漏写。
+	app.sealingWorkers.Add(1)
+	var workerDoneOnce sync.Once
+	workerDone := func() { workerDoneOnce.Do(app.sealingWorkers.Done) }
+	job := &backupJob{request: request, startedAt: app.nowTime(), id: sessionID, udid: udid, automatic: automatic, ctx: ctx, cancel: cancel, device: d, config: cfg, release: release, workerDone: workerDone}
 	if hold := app.backupHoldUnsafe(udid); !automatic && hold.Held {
 		job.resumeHoldVersion = hold.Version
 	}
@@ -157,6 +178,9 @@ func (app *application) recordBackupResult(job *backupJob, err error) {
 }
 
 func (app *application) finishBackupJob(job *backupJob, err error) {
+	if job.workerDone != nil {
+		defer job.workerDone()
+	}
 	app.recordBackupResult(job, err)
 	job.cancel(nil)
 	job.release()

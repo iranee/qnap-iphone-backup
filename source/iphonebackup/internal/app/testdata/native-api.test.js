@@ -3905,3 +3905,185 @@ test('USB discovery rejects malformed statuses and mismatched operation acknowle
     await assert.rejects(f.api.mutate('usb-discovery',{action,...owner}),errorStatus(502));
   }
 });
+
+// ---- history saving (sealing) ----
+import {nativeSealing} from '../webui/js/native-api.js';
+const W = 'e'.repeat(32), ATTEMPT = 'f'.repeat(32);
+const sealingStatesAll = ['queued','running','stopping','paused','failed','data_suspect','discarding'];
+const sealingTaskState = {queued:'archiving',running:'archiving',stopping:'archiving',discarding:'archiving',paused:'paused',failed:'failed',data_suspect:'failed'};
+const sealingOp = (state,extra = {}) => ({attempt_id:ATTEMPT,store_id:'d'.repeat(32),work_id:W,epoch_id:'9'.repeat(32),job_id:jobID(1),state,
+  phase:state === 'running' ? 'syncing' : '',scanned_files:120,synced_files:80,bytes:4096,pending_count:1,
+  can_pause:['queued','running'].includes(state),can_retry:['paused','failed'].includes(state),can_discard:['failed','data_suspect'].includes(state),updated_at:at(3),...extra});
+
+test('history saving operation maps all seven states into the UI model without inventing totals',() => {
+  for (const state of sealingStatesAll) {
+    const d = nativeDevice(dev(A,{sealing_operation:sealingOp(state,{error_code:state === 'failed' ? 'api.history_capacity' : undefined,pending_count:2})}));
+    assert.deepEqual(d.sealing,{attemptId:ATTEMPT,workId:W,jobId:jobID(1),state,phase:state === 'running' ? 'syncing' : '',
+      scannedFiles:120,syncedFiles:80,bytes:4096,pendingCount:2,errorCode:state === 'failed' ? 'api.history_capacity' : '',
+      canPause:['queued','running'].includes(state),canRetry:['paused','failed'].includes(state),canDiscard:['failed','data_suspect'].includes(state),updatedAt:at(3)});
+    for (const key of ['percent','total','totalFiles','totalBytes','eta','remaining'])assert.equal(key in d.sealing,false,key);
+  }
+});
+
+test('history saving operation fills defaults for omitted fields and never infers permissions',() => {
+  assert.deepEqual(nativeSealing({state:'queued'}),{attemptId:'',workId:'',jobId:'',state:'queued',phase:'',scannedFiles:0,syncedFiles:0,bytes:0,pendingCount:0,
+    errorCode:'',canPause:false,canRetry:false,canDiscard:false,updatedAt:''});
+  const loose = nativeSealing({state:'failed',can_pause:1,can_retry:'true',can_discard:{},scanned_files:-1,synced_files:1.5,bytes:'9',pending_count:null,
+    attempt_id:7,work_id:null,job_id:[],phase:3,error_code:false,updated_at:'0001-01-01T00:00:00Z'});
+  assert.deepEqual(loose,{attemptId:'',workId:'',jobId:'',state:'failed',phase:'',scannedFiles:0,syncedFiles:0,bytes:0,pendingCount:0,
+    errorCode:'',canPause:false,canRetry:false,canDiscard:false,updatedAt:''});
+  // The backend alone decides what may be done, so a failed state without can_* offers nothing.
+  assert.equal(nativeSealing({state:'running',phase:'publishing',can_pause:false}).canPause,false);
+});
+
+test('history saving operation is absent for unknown states, non-objects and devices without pending work',() => {
+  for (const value of [undefined,null,'running',7,[],{}, {state:''},{state:'done'},{state:'RUNNING'},{state:'sealing'},{phase:'syncing'}])assert.equal(nativeSealing(value),null);
+  assert.equal(nativeDevice(dev()).sealing,null);
+  assert.equal(nativeDevice(dev(A,{sealing_operation:{state:'idle'}})).sealing,null);
+});
+
+test('task list maps the job named by the history saving operation and leaves every other job alone',async () => {
+  for (const state of sealingStatesAll) {
+    const f = fixture(({url}) => {
+      if (url.pathname === '/api/status') return status([dev(A,{sealing_operation:sealingOp(state)})]);
+      if (url.pathname.startsWith('/api/backup-jobs/')) return {jobs:[job(3,A,{history_committed:true,point_id:P}),job(1,A,{history_state:'pending'})],has_more:false,recording_status:'ready'};
+    });
+    const items = (await f.api.api('tasks')).items, mine = items.find(x => x.id === jobID(1)), other = items.find(x => x.id === jobID(3));
+    assert.equal(mine.state,sealingTaskState[state],state); assert.equal(mine.sealing,state); assert.equal(mine.backupId,null);
+    assert.equal(mine.failure?.code || '',sealingTaskState[state] === 'failed' ? 'failed' : '');
+    assert.equal(other.state,'succeeded'); assert.equal('sealing' in other,false); assert.equal(other.backupId,P);
+  }
+});
+
+test('task list ignores a history saving operation that names another job or another device',async () => {
+  for (const [op,owner] of [[sealingOp('failed',{job_id:jobID(9)}),A],[sealingOp('failed'),B],[{...sealingOp('failed'),job_id:undefined},A],[{...sealingOp('failed'),state:'gone'},A]]) {
+    const f = fixture(({url}) => {
+      if (url.pathname === '/api/status') return status([dev(A,owner === A ? {sealing_operation:op} : {}),dev(B,owner === B ? {sealing_operation:op} : {})]);
+      if (url.pathname.startsWith('/api/backup-jobs/')) return {jobs:[job(1,A,{history_committed:true,point_id:P})],has_more:false,recording_status:'ready'};
+    });
+    const task = (await f.api.api('tasks')).items[0];
+    assert.equal(task.state,'succeeded'); assert.equal('sealing' in task,false); assert.equal(task.failure,null); assert.equal(task.backupId,P);
+  }
+});
+
+test('paused history state alone is shown as paused rather than failed or unknown',async () => {
+  const f = fixture(({url}) => {
+    if (url.pathname === '/api/status') return status([dev()]);
+    if (url.pathname.startsWith('/api/backup-jobs/')) return {jobs:[job(1,A,{history_state:'paused'})],has_more:false,recording_status:'ready'};
+  });
+  const task = (await f.api.api('tasks')).items[0];
+  assert.equal(task.state,'paused'); assert.equal('sealing' in task,false); assert.equal(task.failure,null); assert.equal(task.backupId,null);
+});
+
+test('history saving pause, retry and discard send the contract method, path, body and CSRF header',async () => {
+  const seen = [];
+  const f = fixture(({url,options,body}) => {
+    if (!url.pathname.startsWith(`/api/backup-history/${A}/sealing`)) return undefined;
+    seen.push({method:options.method,path:url.pathname,search:url.search,body,csrf:options.headers['X-IPhoneBackup-CSRF']});
+    const state = url.pathname.endsWith('/sealing-pause') ? 'stopping' : url.pathname.endsWith('/sealing-retry') ? 'queued' : 'discarding';
+    return response({operation:sealingOp(state)},202);
+  });
+  await f.api.openSession();
+  const paused = await f.api.mutate(`devices/${A}/sealing-pause`,{attemptId:ATTEMPT});
+  assert.deepEqual(Object.keys(paused),['operation']); assert.equal(paused.operation.state,'stopping'); assert.equal(paused.operation.workId,W);
+  assert.equal((await f.api.mutate(`devices/${A}/sealing-pause`,{attemptId:'seal-1766565000123456789'})).operation.state,'stopping');
+  assert.equal((await f.api.mutate(`devices/${A}/sealing-pause`,{attemptId:''})).operation.state,'stopping');
+  assert.equal((await f.api.mutate(`devices/${A}/sealing-retry`,{workId:W})).operation.state,'queued');
+  assert.equal((await f.api.mutate(`devices/${A}/sealing-discard`,{workId:W})).operation.state,'discarding');
+  assert.deepEqual(seen,[
+    {method:'POST',path:`/api/backup-history/${A}/sealing-pause`,search:'',body:{attempt_id:ATTEMPT},csrf:meta.csrf},
+    {method:'POST',path:`/api/backup-history/${A}/sealing-pause`,search:'',body:{attempt_id:'seal-1766565000123456789'},csrf:meta.csrf},
+    {method:'POST',path:`/api/backup-history/${A}/sealing-pause`,search:'',body:{attempt_id:''},csrf:meta.csrf},
+    {method:'POST',path:`/api/backup-history/${A}/sealing-retry`,search:'',body:{work_id:W},csrf:meta.csrf},
+    {method:'DELETE',path:`/api/backup-history/${A}/sealing/${W}`,search:'',body:{confirm:W},csrf:meta.csrf}
+  ]);
+});
+
+test('history saving actions require a session and reject malformed input before any request',async () => {
+  const anonymous = fixture();
+  for (const [action,body] of [['sealing-pause',{attemptId:ATTEMPT}],['sealing-retry',{workId:W}],['sealing-discard',{workId:W}]])
+    await assert.rejects(anonymous.api.mutate(`devices/${A}/${action}`,body),e => e.status === 403 && e.code === 'csrf_required');
+  assert.equal(anonymous.calls.length,0);
+
+  const f = fixture(); await f.api.openSession(); const before = f.calls.length;
+  for (const action of ['sealing-pause','sealing-retry','sealing-discard']) {
+    for (const body of [null,[],'x',7]) await assert.rejects(f.api.mutate(`devices/${A}/${action}`,body),errorStatus(400));
+    const valid = action === 'sealing-pause' ? {attemptId:ATTEMPT} : {workId:W};
+    for (const extra of [{confirm:W},{work_id:W},{attempt_id:ATTEMPT},{force:true},action === 'sealing-pause' ? {workId:W} : {attemptId:ATTEMPT}])
+      await assert.rejects(f.api.mutate(`devices/${A}/${action}`,{...valid,...extra}),errorStatus(501));
+    for (const method of ['GET','PUT','PATCH','DELETE']) await assert.rejects(f.api.api(`devices/${A}/${action}`,{method,...(method === 'GET' ? {} : {body:valid})}),errorStatus(501));
+  }
+  for (const attemptId of [undefined,null,7,{},'a b','../x','a/b','x'.repeat(129),'中文'])
+    await assert.rejects(f.api.mutate(`devices/${A}/sealing-pause`,{attemptId}),errorStatus(400));
+  for (const action of ['sealing-retry','sealing-discard'])
+    for (const workId of [undefined,null,7,{},'',W.slice(1),W+'e',W.toUpperCase(),'../'+W.slice(3),'g'.repeat(32),`${W}?x=1`])
+      await assert.rejects(f.api.mutate(`devices/${A}/${action}`,{workId}),errorStatus(400));
+  for (const id of ['../other','a b','']) await assert.rejects(f.api.mutate(`devices/${id}/sealing-retry`,{workId:W}));
+  for (const path of [`backup-history/${A}/sealing-pause`,`backup-history/${A}/sealing-retry`,`backup-history/${A}/sealing/${W}`,`devices/${A}/sealing`,`devices/${A}/sealing/${W}`])
+    await assert.rejects(f.api.mutate(path,{workId:W}),errorStatus(501));
+  assert.equal(f.calls.length,before);
+});
+
+test('history saving actions reject an unrecognizable acknowledgement and preserve backend refusals',async () => {
+  for (const reply of [{},{operation:null},{operation:{}},{operation:{state:'done'}},{state:'queued'},[]]) {
+    const f = fixture(({url}) => url.pathname.startsWith(`/api/backup-history/${A}/sealing`) ? response(reply,202) : undefined);
+    await f.api.openSession();
+    await assert.rejects(f.api.mutate(`devices/${A}/sealing-pause`,{attemptId:ATTEMPT}),errorStatus(502));
+    await assert.rejects(f.api.mutate(`devices/${A}/sealing-retry`,{workId:W}),errorStatus(502));
+    await assert.rejects(f.api.mutate(`devices/${A}/sealing-discard`,{workId:W}),errorStatus(502));
+    assert.equal(f.calls.length,4);
+  }
+  for (const [code,http] of [['api.history_sealing_not_discardable',409],['api.history_pending_work',409],['api.history_sealing_writeback_failed',409],['api.history_conflict',409],['api.busy',409],['api.history_unavailable',503]]) {
+    const f = fixture(({url}) => url.pathname.startsWith(`/api/backup-history/${A}/sealing`) ? response({code,message_code:code,params:{},error:'refused',error_code:code},http) : undefined);
+    await f.api.openSession();
+    for (const [action,body] of [['sealing-pause',{attemptId:ATTEMPT}],['sealing-retry',{workId:W}],['sealing-discard',{workId:W}]])
+      await assert.rejects(f.api.mutate(`devices/${A}/${action}`,body),e => e instanceof APIError && e.status === http && e.code === code);
+    // A refused write is reported once, never repeated behind the user's back.
+    assert.equal(f.calls.length,4);
+  }
+});
+
+test('history saving marks the phone part of its task as finished, so no keep-connected notice is shown',async () => {
+  const {backupConnectionNoticeHTML,phonePhaseComplete,wifiReconnectHint} = await import('../webui/js/backup-handoff.js');
+  const {deviceAttention} = await import('../webui/js/task-attention.js');
+  const {taskStateLabel} = await import('../webui/js/prepared-view.js');
+  const keep = /请保持|不要拔线|等待应用明确提示/;
+  const read = async (deviceExtra,jobExtra) => {
+    const f = fixture(({url}) => {
+      if (url.pathname === '/api/status') return status([dev(A,deviceExtra)]);
+      if (url.pathname.startsWith('/api/backup-jobs/')) return {jobs:[job(1,A,jobExtra)],has_more:false,recording_status:'ready'};
+    });
+    return {task:(await f.api.api('tasks')).items[0], device:(await f.api.api('devices')).items[0]};
+  };
+  const offline = device => ({...device,connected:false,usbOnline:false,wifiOnline:false,wifiRequested:true,wifiState:'enabled'});
+  // Resumed in the background: the job record is already finished. In the foreground the backup job is still running.
+  const background = [{},{history_state:'pending'}], foreground = transport => [{backing_up:true,backup_job_id:jobID(1)},{state:'running',completed_at:undefined,transport}];
+  for (const [deviceExtra,jobExtra] of [background,foreground('usb'),foreground('network')]) {
+    for (const state of ['queued','running','stopping','discarding']) {
+      const {task,device} = await read({...deviceExtra,sealing_operation:sealingOp(state)},jobExtra);
+      assert.equal(task.state,'archiving'); assert.equal(phonePhaseComplete(task),true,state);
+      assert.equal(task.devicePhaseCompletedAt,jobExtra.state === 'running' ? at(3) : at(2));
+      const notice = backupConnectionNoticeHTML(task,device);
+      assert.doesNotMatch(notice,keep); assert.match(notice,/手机部分已完成/);
+      // While a failed backup is being discarded the card must not say it is being saved.
+      assert.equal(/NAS 正在保存备份/.test(notice),state !== 'discarding',state); assert.equal(/正在丢弃这次没有保存成功的备份。/.test(notice),state === 'discarding',state);
+      assert.equal(taskStateLabel(task,value => value),state === 'discarding' ? '正在丢弃' : 'archiving',state);
+      assert.equal(deviceAttention(task),null);
+      assert.equal(wifiReconnectHint(offline(device),task),'');
+    }
+    for (const state of ['paused','failed','data_suspect']) {
+      const {task,device} = await read({...deviceExtra,sealing_operation:sealingOp(state)},jobExtra);
+      assert.equal(phonePhaseComplete(task),true,state); assert.equal(backupConnectionNoticeHTML(task,device),''); assert.equal(deviceAttention(task),null);
+    }
+  }
+  // Without a timestamp from the backend the start of the job is still enough to say "the phone is done".
+  const bare = await read({backing_up:true,backup_job_id:jobID(1),sealing_operation:sealingOp('running',{updated_at:undefined})},{state:'running',completed_at:undefined});
+  assert.equal(bare.task.devicePhaseCompletedAt,at(1));
+  // A backup that is still talking to the phone keeps the existing notice.
+  const plain = await read({backing_up:true,backup_job_id:jobID(1)},{state:'running',completed_at:undefined,transport:'usb'});
+  assert.equal('devicePhaseCompletedAt' in plain.task,false); assert.equal(phonePhaseComplete(plain.task),false);
+  assert.match(backupConnectionNoticeHTML(plain.task,plain.device),/请保持 USB 连接/);
+  // So does a job that the history saving operation does not name.
+  const other = await read({backing_up:true,backup_job_id:jobID(1),sealing_operation:sealingOp('running',{job_id:jobID(9)})},{state:'running',completed_at:undefined,transport:'usb'});
+  assert.equal(phonePhaseComplete(other.task),false); assert.match(backupConnectionNoticeHTML(other.task,other.device),keep);
+});

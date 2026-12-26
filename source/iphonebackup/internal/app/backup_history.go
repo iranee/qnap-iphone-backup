@@ -177,6 +177,11 @@ func (app *application) historySourceRoot(udid, root string) (string, error) {
 
 // Called only while the common device admission and index writer are held.
 func (app *application) prepareBackupHistory(job *backupJob, root string) (*backupHistoryRun, error) {
+	// 权威的扫盘准入：这台设备还有待整理保存的备份时，不能再开始写新的工作副本。
+	// 调用方已持有设备独占，允许对待恢复的库做一次在线恢复。
+	if err := app.checkDeviceSealingAdmission(job.ctx, job.udid, true, !job.config.History.Enabled); err != nil {
+		return nil, err
+	}
 	if job.config.HistoryPolicyPending && !job.historyPolicyOnly {
 		// 重启或迁移中断后先完成已保存的目标策略，不能按旧来源模式开始写手机数据。
 		transition := *job
@@ -207,6 +212,10 @@ func (app *application) prepareBackupHistory(job *backupJob, root string) (*back
 	}
 	st, err := m.reconcileHistoryLatest(job.udid)
 	if err != nil {
+		return nil, err
+	}
+	// 事务恢复可能刚把一个中断的发布退回待整理保存，回收之前再核对一次。
+	if err = app.checkDeviceSealingAdmission(job.ctx, job.udid, false, false); err != nil {
 		return nil, err
 	}
 	if err = m.reclaimHistoryWork(job.ctx, job.udid); err != nil {
@@ -746,7 +755,7 @@ func (app *application) copyHistoryWritable(ctx context.Context, job *backupJob,
 	if err != nil {
 		return backupstore.Work{}, err
 	}
-	if err = store.AbortWork(ctx, st.MigratingWork); err != nil {
+	if err = abortMigrationCopy(ctx, store, st.MigratingWork); err != nil {
 		return backupstore.Work{}, err
 	}
 	work, err := store.NewWorkWithID(job.id, st.MigratingWork)
@@ -766,6 +775,21 @@ func (app *application) copyHistoryWritable(ctx context.Context, job *backupJob,
 		return work, err
 	}
 	return work, nil
+}
+
+// abortMigrationCopy 丢弃迁移自己复制出来的未完成副本，调用方已确认来源可用。
+// 直接提交在写入意图之后中断，会把这份副本留在整理保存阶段，底层不再删除这个阶段的事务。
+// 这里先把提交意图退回 work 再删。ResumeWork 只退回直接提交留下的意图，
+// 已登记整理保存的事务和已发布的版本仍然返回冲突，不会被这里删掉。
+func abortMigrationCopy(ctx context.Context, store *backupstore.Store, id string) error {
+	err := store.AbortWork(ctx, id)
+	if !errors.Is(err, backupstore.ErrConflict) {
+		return err
+	}
+	if _, resumeErr := store.ResumeWork(ctx, id); resumeErr != nil {
+		return resumeErr
+	}
+	return store.AbortWork(ctx, id)
 }
 
 // adoptHistoryMigration 在关闭版本管理时接管迁移中的唯一来源为可写当前备份：
@@ -798,7 +822,7 @@ func (app *application) adoptHistoryMigration(ctx context.Context, job *backupJo
 				if _, err = source.WorkLocation(st.WritableID); err != nil {
 					return st, err
 				}
-				if err = store.AbortWork(ctx, st.MigratingWork); err != nil {
+				if err = abortMigrationCopy(ctx, store, st.MigratingWork); err != nil {
 					return st, err
 				}
 			}
@@ -1023,66 +1047,8 @@ func (app *application) finishBackupHistory(job *backupJob, run *backupHistoryRu
 		}
 		return
 	}
-	ctx, cancel := context.WithTimeout(app.rootCtx, historyIOTimeout)
-	defer cancel()
-	gen := run.generation
-	app.setHistoryJobPhase(job, "commit", "")
-	var err error
-	if check.State == "passed" {
-		gen, err = app.generationForHistoryResult(ctx, job.udid, run.work.Directory, gen)
-	}
-	var saved backupstore.Point
-	if err == nil {
-		saved, err = run.store.Commit(ctx, run.work.ID, app.historyPoint(run.state, gen, at, *check))
-	}
-	if err == nil {
-		// 可靠提交后立即记录点 ID，后续引用保存或清理失败不能抹去已保存的事实。
-		app.setHistoryJobPhase(job, "reference", saved.ID)
-		if saved.State == "normal" {
-			run.state.LatestStore, run.state.LatestPoint = saved.StoreID, saved.ID
-			run.state.CurrentDeleted = false
-			run.state.CurrentReset = false
-			err = app.backupStorage.saveDevice(job.udid, run.state)
-		}
-		if err == nil {
-			app.setHistoryJobPhase(job, "cleanup", saved.ID)
-			err = app.collectBackupHistory(ctx, job.udid, run.state, gen)
-		}
-	}
-	if err != nil {
-		state := "failed"
-		if errors.Is(err, backupstore.ErrUncertain) {
-			state = "uncertain"
-		}
-		app.setHistoryJobState(job, state)
-		app.addErrorLog(job.udid, fmt.Sprintf("event=backup.history_save_failed job_id=%s error=%v", job.id, err))
-		return // Uncertain publication is retained for recovery, never aborted.
-	}
-	state := "saved"
-	if saved.State == "pending" {
-		state = "pending"
-	}
-	app.setHistoryJobPhase(job, "completed", saved.ID)
-	app.setHistoryJobState(job, state)
-	// The immutable point replaces the work source identity in the check result.
-	src, sourceErr := resolveBackupIndexSourceAt(ctx, job.udid, filepath.Join(filepath.Dir(filepath.Dir(run.work.Parent)), "objects", saved.ID))
-	if sourceErr == nil {
-		check.SourceRef = "point:" + saved.ID
-		check.SourceKey = indexDigest(filepath.Clean(run.state.Root) + "\x00" + job.udid)
-		check.SourceIdentity = src.Identity
-		check.SourceFingerprint = src.Fingerprint
-		check.Freshness = "stale"
-		if saved.State == "normal" {
-			check.Freshness = "current"
-		}
-	}
-	app.mu.Lock()
-	app.markCheckSourceUnsafe(job.udid, check)
-	app.backupCheckResults[job.udid] = *check
-	app.mu.Unlock()
-	if app.backupJobRecords != nil {
-		app.backupJobRecords.setCheck(job.id, *check)
-	}
+	// 工作副本已在 stageBackupHistorySealing 翻到整理保存阶段，这里做可暂停、可续做的两遍刷盘与发布。
+	app.runForegroundHistorySealing(job, run, check, at)
 }
 func (app *application) setHistoryJobState(job *backupJob, state string) {
 	job.historyState = state
@@ -1357,14 +1323,19 @@ func (app *application) backupPasswordEnvAt(udid, sourceRoot string) ([]string, 
 	if m == nil {
 		return app.backupPasswordEnv(udid), nil
 	}
+	cleanSource := filepath.Clean(sourceRoot)
 	m.mu.Lock()
-	var storeID, pointID string
+	var storeID, pointID, workStoreID, workID string
 	for _, location := range m.locations.Stores {
 		if location.UDID != udid {
 			continue
 		}
-		if filepath.Dir(sourceRoot) == filepath.Join(location.Path, "objects") {
-			storeID, pointID = location.ID, filepath.Base(sourceRoot)
+		if filepath.Dir(cleanSource) == filepath.Join(location.Path, "objects") {
+			storeID, pointID = location.ID, filepath.Base(cleanSource)
+			break
+		}
+		if filepath.Dir(cleanSource) == filepath.Join(location.Path, "work") {
+			workStoreID, workID = location.ID, filepath.Base(cleanSource)
 			break
 		}
 	}
@@ -1384,11 +1355,16 @@ func (app *application) backupPasswordEnvAt(udid, sourceRoot string) ([]string, 
 		}
 		return app.historyGenerationPasswordEnv(udid, p.Generation)
 	}
+	if workStoreID == "" {
+		return app.backupPasswordEnv(udid), nil
+	}
 	st, err := m.deviceState(udid)
 	if err != nil {
 		return nil, err
 	}
-	if st.Phase == "disabled" && st.WritableID != "" && !st.CurrentDeleted {
+	// disabled 以及 enabling/disabling 过渡中指向受管可写副本的状态都使用 WritableGeneration，
+	// 与 acquireHistorySource 的来源选择保持一致；仅当 sourceRoot 确实落在该 store 的 work 目录时才打开 store。
+	if st.WritableID == workID && st.WritableStore == workStoreID && !st.CurrentDeleted {
 		store, err := m.store(st.WritableStore)
 		if err != nil {
 			return nil, err
@@ -1397,7 +1373,7 @@ func (app *application) backupPasswordEnvAt(udid, sourceRoot string) ([]string, 
 		if err != nil {
 			return nil, err
 		}
-		if w.Parent == filepath.Clean(sourceRoot) {
+		if w.Parent == cleanSource {
 			return app.historyGenerationPasswordEnv(udid, st.WritableGeneration)
 		}
 	}
@@ -1409,7 +1385,12 @@ func (app *application) historyGenerationPasswordEnv(udid string, g backupstore.
 	}
 	pw, err := app.generationRegistry().password(udid, g.CredentialRef)
 	if err != nil {
-		return nil, err
+		// 元数据/ID 非法仍按错误返回；其余秘密缺失、主密钥未加载或密钥不匹配解密失败
+		// 与 backupPasswordEnv 保持一致，视作无可用密码继续走加密清单预检以返回 api.backup_password_missing。
+		if errors.Is(err, backupstore.ErrInvalid) {
+			return nil, err
+		}
+		return nil, nil
 	}
 	if pw == "" {
 		return nil, nil

@@ -420,7 +420,7 @@ test('installation and HTML renderers never fetch or write; scoped sheet CSS fix
   // not another trailing override, to keep both buttons on the same baseline.
   assert.match(css,/\.workflow-sheet \.workflow-footer \.bt\{[^}]*height:auto;min-height:44px;margin:0;[^}]*white-space:normal/);
   assert.match(css,/\.workflow-footer\{[^}]*justify-content:flex-end/);assert.doesNotMatch(css,/margin-left:auto/);
-  assert.match(css,/\.workflow-status \.workflow-actions \.bt\{[^}]*margin:0/);assert.doesNotMatch(css,/(?:^|[,}{])\.workflow-actions \.bt\{/m);
+  assert.match(css,/\.workflow-status \.workflow-actions \.bt\{[^}]*margin:0/);assert.match(css,/\}\}\n\.workflow-status \.workflow-actions-row \.bt\{flex-basis:0\}/);assert.match(css,/\.workflow-status \.workflow-reason small\{white-space:normal;overflow-wrap:anywhere\}/);assert.doesNotMatch(css,/(?:^|[,}{])\.workflow-actions \.bt\{/m);
   assert.match(css,/prefers-reduced-motion/);assert.match(css,/max-width:360px/);
   f.workflow.dispose();
 });
@@ -1362,4 +1362,296 @@ test('alertx uses the same delayed reveal, lock, blur and transform close lifecy
 
 test('alertx closed before either reveal frame cannot be resurrected',()=>{
   const f=interactionFixture(),s=f.alertx('标题','内容',[['关闭']]);f.shut(s);f.clock.frame();f.clock.frame();assert.equal(s.classList.contains('on'),false);assert.equal(s.classList.contains('off'),true);f.clock.tick(250);assert.equal(s.isConnected,false);assert.equal(s.removeCount,1);
+});
+
+// ---- history saving (sealing) ----
+import {sealingProgressBrief as sealingBriefForTest} from '../webui/js/task-view.js';
+const WORK='e'.repeat(32),ATTEMPT='f'.repeat(32),SEALING_STATES=['queued','running','stopping','paused','failed','data_suspect','discarding'],SEALING_RUNNING=['queued','running','stopping','discarding'];
+const seal=(state,extra={})=>({attemptId:ATTEMPT,workId:WORK,jobId:JOB,state,phase:state==='running'?'syncing':'',scannedFiles:0,syncedFiles:0,bytes:0,pendingCount:1,errorCode:'',
+  canPause:['queued','running'].includes(state),canRetry:['paused','failed'].includes(state),canDiscard:['failed','data_suspect'].includes(state),updatedAt:'2026-12-24T08:00:00Z',...extra});
+const sealingButtons=html=>[...html.matchAll(/<button type="button" class="bt g" data-a="(\w+):[^"]*"( disabled)?>([^<]+)<\/button>/g)].map(m=>[m[1],m[3],!m[2]]);
+const shownText=html=>decode(html.replace(/<[^>]*>/g,' '));
+const sealingToasts=f=>f.effects.filter(x=>x[0]==='toast').map(x=>x[1]),sealingFails=f=>f.effects.filter(x=>x[0]==='fail').map(x=>x[1]);
+const SEALING_BANNED=/sealing|seal\b|封存|事务|[;；]/i,SEALING_CHANGED='整理保存的状态已变化，请刷新后再操作。';
+const sealingAway='这一步在 NAS 上进行，不需要连着手机，可以离开此页。完成后才能开始下一次备份。';
+const sealingCopy=[
+  ['queued',{},'手机上的数据已经传完，正在等待整理保存。','等待中',sealingAway,[['sealingPause','暂停',true]]],
+  ['running',{phase:'preparing'},'正在准备整理保存这次备份。','准备',sealingAway,[['sealingPause','暂停',true]]],
+  ['running',{phase:''},'正在准备整理保存这次备份。','准备',sealingAway,[['sealingPause','暂停',true]]],
+  ['running',{phase:'syncing'},'正在把这次备份写入磁盘。','写入磁盘',sealingAway,[['sealingPause','暂停',true]]],
+  ['running',{phase:'verifying'},'正在核对这次备份的文件。','核对文件',sealingAway,[['sealingPause','暂停',true]]],
+  ['running',{phase:'publishing',canPause:false},'即将完成，正在登记为历史备份。','登记','这一步很快，不能暂停。',[['sealingRefresh','刷新',true]]],
+  ['stopping',{},'正在暂停，写完手头的文件就会停下。','正在暂停','',[['sealingRefresh','刷新',true]]],
+  ['paused',{},'整理保存已暂停，传完的数据都还在。','已暂停','点“继续”会从停下的地方接着做。NAS 重启后也会自动继续。完成前不能开始新的备份。',[['sealingResume','继续',true]]],
+  ['failed',{errorCode:'api.history_capacity'},'整理保存没有完成，传完的数据还在 NAS 上。','未完成','请按上面的原因处理后点“重试”。不想保留这次备份的话可以丢弃。',[['sealingRetry','重试',true],['sealingDiscard','丢弃',true]]],
+  ['data_suspect',{},'整理保存时磁盘写入出错，这份数据可能不完整。','数据可能不完整','请丢弃这份数据，检查磁盘健康和剩余空间后重新备份。',[['sealingDiscard','丢弃',true]]],
+  ['discarding',{phase:'discarding'},'正在丢弃这次没有保存成功的备份。','正在丢弃','',[['sealingRefresh','刷新',true]]]
+];
+
+test('history saving card shows the plan copy and exactly the allowed buttons in every state',()=>{
+  for(const [state,extra,lead,step,detail,buttons] of sealingCopy){
+    const f=fixture({device:phone({sealing:seal(state,extra)})}),html=f.workflow.sealingStatus(ID),name=state+':'+(extra.phase??'');
+    assert.match(html,/^<section class="workflow-status" role="status" aria-live="polite"><div class="cd">/,name);
+    assert.ok(html.includes(`<p class="workflow-lead">${lead}</p>`),name);
+    assert.ok(html.includes(`当前步骤<span class="rv">${step}</span>`),name);
+    if(detail)assert.ok(html.includes(`<p class="workflow-detail">${detail}</p>`),name);else assert.doesNotMatch(html,/workflow-detail/,name);
+    assert.deepEqual(sealingButtons(html),buttons,name);
+    assert.ok(buttons.length<=2,'one row never holds more than two buttons');
+    // 只有正在写入或核对时才有不确定进度条，其余状态不画进度条。任何状态都没有百分比和剩余时间。
+    const moving=state==='running'&&extra.phase!=='publishing';
+    assert.equal(html.includes('<span class="pm" data-percent="null"></span>'),moving,name);assert.equal((html.match(/class="pm/g)||[]).length,moving?1:0,name);
+    const text=shownText(html);
+    assert.doesNotMatch(text,/%|剩余时间|预计|还需/,name);assert.doesNotMatch(text,SEALING_BANNED,name);
+    assert.equal(state==='failed',text.includes('没完成的原因'),name);
+    f.workflow.dispose();
+  }
+  const none=fixture();assert.equal(none.workflow.sealingStatus(ID),'');assert.equal(none.workflow.sealingStatus(OTHER),'');none.workflow.dispose();
+});
+
+test('history saving buttons follow the backend permissions and never add an operation it did not allow',async()=>{
+  // 后端说不行时按钮留在原位但不可点，点击动作也不发请求。
+  for(const state of SEALING_STATES){
+    const f=fixture({device:phone({sealing:seal(state,{canPause:false,canRetry:false,canDiscard:false})}),send:()=>assert.fail('no request expected')});
+    const buttons=sealingButtons(f.workflow.sealingStatus(ID));
+    assert.deepEqual(buttons.filter(b=>b[0]!=='sealingRefresh').map(b=>b[2]),buttons.filter(b=>b[0]!=='sealingRefresh').map(()=>false),state);
+    for(const action of ['sealingPause','sealingResume','sealingRetry','sealingDiscard'])await f.ctx.A[action](ID);
+    assert.deepEqual(f.posts,[]);assert.equal(f.sheets.length,0);assert.deepEqual(f.gets,[]);f.workflow.dispose();
+  }
+  // 后端把三个权限都给了，界面也只放这个状态本来就有的按钮。
+  const all={canPause:true,canRetry:true,canDiscard:true};
+  for(const [state,extra,names] of [['queued',{},['暂停']],['running',{},['暂停']],['running',{phase:'publishing'},['刷新']],['stopping',{},['刷新']],['paused',{},['继续']],['failed',{},['重试','丢弃']],['data_suspect',{},['丢弃']],['discarding',{},['刷新']]]){
+    const f=fixture({device:phone({sealing:seal(state,{...all,...extra})})});
+    assert.deepEqual(sealingButtons(f.workflow.sealingStatus(ID)).map(b=>b[1]),names,state);f.workflow.dispose();
+  }
+  const publishing=fixture({device:phone({sealing:seal('running',{...all,phase:'publishing'})}),send:()=>assert.fail('publishing cannot be paused')});
+  await publishing.ctx.A.sealingPause(ID);assert.deepEqual(publishing.posts,[]);publishing.workflow.dispose();
+  // “继续”只属于已暂停，“重试”只属于失败，两个动作不能互相代替。
+  const paused=fixture({device:phone({sealing:seal('paused',all)}),send:()=>assert.fail('wrong action')});
+  await paused.ctx.A.sealingRetry(ID);await paused.ctx.A.sealingPause(ID);await paused.ctx.A.sealingDiscard(ID);assert.deepEqual(paused.posts,[]);assert.equal(paused.sheets.length,0);paused.workflow.dispose();
+  const failed=fixture({device:phone({sealing:seal('failed',all)}),send:()=>assert.fail('wrong action')});
+  await failed.ctx.A.sealingResume(ID);await failed.ctx.A.sealingPause(ID);assert.deepEqual(failed.posts,[]);failed.workflow.dispose();
+  // 只能操作当前选中的设备。
+  const other=fixture({device:phone({sealing:seal('running')}),send:()=>assert.fail('wrong device')});
+  await other.ctx.A.sealingPause(OTHER);other.S.dev=OTHER;await other.ctx.A.sealingPause(ID);assert.deepEqual(other.posts,[]);other.workflow.dispose();
+});
+
+test('history saving card reports counters without a total, the failure reason and other waiting backups',()=>{
+  const card=extra=>{const f=fixture({device:phone({sealing:seal(extra.state||'running',extra)})}),html=f.workflow.sealingStatus(ID);f.workflow.dispose();return html};
+  assert.ok(card({scannedFiles:120,syncedFiles:77777,bytes:4096}).includes(`处理进度<span class="rv">已核对 120 个文件 · 已写入 ${bytes(4096)}</span>`));
+  assert.doesNotMatch(card({scannedFiles:120,syncedFiles:77777,bytes:4096}),/77777|%/);
+  assert.ok(card({scannedFiles:5}).includes('处理进度<span class="rv">已核对 5 个文件</span>'));
+  assert.ok(card({bytes:1048576}).includes(`处理进度<span class="rv">已写入 ${bytes(1048576)}</span>`));
+  assert.doesNotMatch(card({}),/处理进度/);assert.doesNotMatch(card({state:'paused'}),/处理进度/);
+  const reasons={'api.history_capacity':'存储空间不足。清理出空间后重试。','api.history_storage_permission':'备份目录没有写入权限。检查共享文件夹权限后重试。','api.history_unavailable':'历史存储暂时无法访问。确认存储已挂载后重试。'};
+  for(const [code,text] of Object.entries(reasons)){const html=card({state:'failed',errorCode:code});assert.ok(html.includes(`没完成的原因<small>${text}</small>`),code);assert.doesNotMatch(shownText(html),/api\./,code)}
+  assert.ok(card({state:'failed',errorCode:'api.history_<odd>'}).includes('没完成的原因<small>原因未能识别。可以先重试一次，仍然失败请查看日志。 api.history_&lt;odd&gt;</small>'));
+  assert.ok(card({state:'failed',errorCode:''}).includes('没完成的原因<small>原因未能识别。可以先重试一次，仍然失败请查看日志。</small>'));
+  assert.ok(card({state:'failed',errorCode:'toString'}).includes('原因未能识别。可以先重试一次，仍然失败请查看日志。 toString'));
+  assert.doesNotMatch(card({state:'data_suspect',errorCode:'api.history_capacity'}),/没完成的原因|存储空间不足/);
+  assert.ok(card({pendingCount:3}).includes('<p class="workflow-detail">这台设备还有 2 次备份在等待整理保存。</p>'));
+  for(const pendingCount of [0,1])assert.doesNotMatch(card({pendingCount}),/这台设备还有/);
+});
+
+test('pause, resume and retry of history saving send one request each without a confirmation',async()=>{
+  for(const [state,action,route,body,next] of [
+    ['running','sealingPause','sealing-pause',{attemptId:ATTEMPT},'stopping'],
+    ['queued','sealingPause','sealing-pause',{attemptId:ATTEMPT},'paused'],
+    ['paused','sealingResume','sealing-retry',{workId:WORK},'queued'],
+    ['failed','sealingRetry','sealing-retry',{workId:WORK},'queued']]){
+    const f=fixture({device:phone({sealing:seal(state)}),send:()=>({operation:seal(next)})});
+    await f.ctx.A[action](ID);
+    assert.deepEqual(f.posts,[{route:`devices/${ID}/${route}`,body,method:'POST'}],state);
+    assert.equal(f.sheets.length,0,'no confirmation for '+action);assert.deepEqual(sealingToasts(f),[],'the card itself shows the result');assert.deepEqual(sealingFails(f),[]);
+    assert.equal(f.S.devices[0].sealing.state,next,'the card follows the accepted state');
+    assert.ok(f.gets.includes('devices')&&f.gets.includes('tasks/live'),'device and tasks are read again');
+    f.workflow.dispose();
+  }
+});
+
+test('a history saving request in flight locks the card and is never sent twice',async()=>{
+  const wait=deferred(),f=fixture({device:phone({sealing:seal('running')}),send:()=>wait.promise});
+  const first=f.ctx.A.sealingPause(ID);await tick();
+  assert.deepEqual(sealingButtons(f.workflow.sealingStatus(ID)),[['sealingPause','暂停',false]]);
+  await f.ctx.A.sealingPause(ID);await f.ctx.A.sealingDiscard(ID);assert.equal(f.posts.length,1);
+  wait.resolve({operation:seal('stopping',{canPause:false})});await first;
+  assert.deepEqual(sealingButtons(f.workflow.sealingStatus(ID)),[['sealingRefresh','刷新',true]]);assert.equal(f.posts.length,1);f.workflow.dispose();
+});
+
+test('a refused history saving request re-reads the state, shows the contract sentence and is not repeated',async()=>{
+  const sentences={'api.history_pending_work':'上一次备份还没有整理保存完。请先在设备概览里继续或处理它，然后再试。','api.history_sealing_writeback_failed':'整理保存时磁盘写入出错，这份数据可能不完整。请丢弃它，检查磁盘和剩余空间后重新备份。',
+    'api.history_sealing_paused':'整理保存已暂停。点“继续”即可接着做。','api.history_sealing_not_discardable':'这次备份现在不能丢弃。只有整理保存失败之后才能丢弃，请刷新后查看当前状态。'};
+  for(const [code,sentence] of Object.entries(sentences)){
+    const f=fixture({device:phone({sealing:seal('running')}),send:()=>{throw Object.assign(new Error('raw backend text'),{status:409,code})}});
+    await f.ctx.A.sealingPause(ID);
+    assert.equal(f.posts.length,1);assert.deepEqual(sealingFails(f).map(e=>e.message),[sentence]);assert.deepEqual(sealingToasts(f),[]);
+    assert.ok(f.gets.includes('devices'),'state is read again after a refusal');assert.doesNotMatch(sentence,SEALING_BANNED);
+    assert.deepEqual(sealingButtons(f.workflow.sealingStatus(ID)),[['sealingPause','暂停',true]],'the lock is released');f.workflow.dispose();
+  }
+  const other=fixture({device:phone({sealing:seal('paused')}),send:()=>{throw Object.assign(new Error('历史存储暂时无法访问'),{status:503,code:'api.history_unavailable'})}});
+  await other.ctx.A.sealingResume(ID);assert.deepEqual(sealingFails(other).map(e=>e.message),['历史存储暂时无法访问'],'other backend messages are shown as sent');assert.equal(other.posts.length,1);other.workflow.dispose();
+});
+
+test('discarding always asks first and says what is deleted and whether other backups remain',async()=>{
+  const first='将删除这次已经传到 NAS、但还没有保存成功的备份数据。删除后无法恢复。';
+  const alone='这台设备目前没有其它已保存的备份。丢弃后 NAS 上将没有这台手机的备份，请尽快重新备份。';
+  for(const state of ['failed','data_suspect'])for(const [points,second,absent] of [[undefined,alone,/不受影响/],[[],alone,/不受影响/],[[{state:'normal'},{state:'normal'},{state:'damaged'},null],'这台设备之前保存的 2 个历史备份不受影响。',/没有其它已保存的备份/]]){
+    const f=fixture({device:phone({sealing:seal(state)}),get:route=>route.endsWith('/history-policy-status')?policy(points?{points}:{}):undefined,send:()=>({operation:seal('discarding',{canDiscard:false,phase:'discarding'})})});
+    await f.ctx.A.sealingDiscard(ID);
+    assert.deepEqual(f.posts,[],'nothing is deleted before the confirmation');assert.equal(f.sheets.length,1);
+    assert.equal(f.last.querySelector('h3').textContent,'丢弃这次备份？');
+    const html=f.last.html,yes=f.last.querySelector('[data-confirm]');
+    assert.ok(html.includes(`<p>${first}</p><p>${second}</p>`),state);assert.doesNotMatch(html,absent);
+    assert.equal(yes.attrs.class,'bt d','the destructive button uses the existing danger style');assert.equal(yes.textContent,'丢弃');assert.equal(f.last.querySelector('[data-close]').textContent,'取消');
+    assert.doesNotMatch(shownText(html.replace(/Phone &lt;&amp;&gt;/,'')),SEALING_BANNED);
+    f.close();await tick();assert.deepEqual(f.posts,[],'cancelling deletes nothing');assert.equal(f.S.devices[0].sealing.state,state);
+    await f.ctx.A.sealingDiscard(ID);assert.equal(f.sheets.length,2);await f.submit();
+    assert.deepEqual(f.posts,[{route:`devices/${ID}/sealing-discard`,body:{workId:WORK},method:'POST'}]);
+    assert.deepEqual(sealingToasts(f),[]);assert.deepEqual(sealingFails(f),[]);assert.equal(f.S.devices[0].sealing.state,'discarding');
+    assert.equal(f.last.isConnected,false,'the sheet closes once the backend accepts');
+    assert.deepEqual(sealingButtons(f.workflow.sealingStatus(ID)),[['sealingRefresh','刷新',true]]);f.workflow.dispose();
+  }
+});
+
+test('the discard confirmation falls back to the cautious sentence when the history count cannot be read',async()=>{
+  const f=fixture({device:phone({sealing:seal('failed')}),get:route=>{if(route.endsWith('/history-policy-status'))throw Object.assign(new Error('unavailable'),{status:503})},send:()=>({operation:seal('discarding')})});
+  await f.ctx.A.sealingDiscard(ID);
+  assert.equal(f.sheets.length,1);assert.match(f.last.html,/这台设备目前没有其它已保存的备份。/);assert.deepEqual(sealingFails(f),[],'a failed background read does not open an error dialog');assert.deepEqual(f.posts,[]);f.workflow.dispose();
+});
+
+test('a discard confirmation that went stale sends nothing and asks for a refresh',async()=>{
+  const stale=[
+    ['state changed in memory',f=>{f.S.devices[0].sealing=seal('queued')},undefined],
+    ['another backup took its place',f=>{f.S.devices[0].sealing=seal('failed',{workId:'d'.repeat(32)})},undefined],
+    ['finished meanwhile',f=>{delete f.S.devices[0].sealing},undefined],
+    ['fresh read is no longer discardable',()=>{},()=>seal('failed',{canDiscard:false})],
+    ['fresh read shows another state',()=>{},()=>seal('running')],
+    ['fresh read shows another backup',()=>{},()=>seal('failed',{workId:'d'.repeat(32)})],
+    ['fresh read has no pending work',()=>{},()=>null]
+  ];
+  for(const [name,change,fresh] of stale){
+    let armed=false;
+    const f=fixture({device:phone({sealing:seal('failed')}),get:route=>route==='devices'&&armed&&fresh?{items:[phone({sealing:fresh()}),phone({id:OTHER,name:'Other'})]}:undefined,send:()=>assert.fail('stale confirmation must not delete: '+name)});
+    await f.ctx.A.sealingDiscard(ID);assert.equal(f.sheets.length,1,name);
+    armed=true;change(f);await f.submit();
+    const error=f.last.querySelector('[data-error]');
+    assert.deepEqual(f.posts,[],name);assert.equal(error.textContent,SEALING_CHANGED,name);assert.equal(error.hidden,false,name);assert.deepEqual(sealingFails(f),[],name);
+    assert.equal(f.last.isConnected,true,'the sheet stays so the sentence can be read');f.workflow.dispose();
+  }
+  // 点了“丢弃”到弹层出来之间状态就变了：不弹确认，只提示。
+  const early=fixture({device:phone({sealing:seal('failed')}),get:route=>{if(route.endsWith('/history-policy-status')){early.S.devices[0].sealing=seal('queued');return policy()}},send:()=>assert.fail('no request expected')});
+  await early.ctx.A.sealingDiscard(ID);assert.equal(early.sheets.length,0);assert.deepEqual(sealingToasts(early),[SEALING_CHANGED]);assert.deepEqual(early.posts,[]);early.workflow.dispose();
+  // 弹层开着时换了设备：确认按钮不再起作用。
+  const moved=fixture({device:phone({sealing:seal('failed')}),send:()=>assert.fail('no request expected')});
+  await moved.ctx.A.sealingDiscard(ID);moved.S.dev=OTHER;await moved.submit();assert.deepEqual(moved.posts,[]);moved.workflow.dispose();
+  assert.doesNotMatch(SEALING_CHANGED,SEALING_BANNED);
+});
+
+test('a discard refused by the backend keeps the sheet open with the contract sentence',async()=>{
+  const f=fixture({device:phone({sealing:seal('failed')}),send:()=>{throw Object.assign(new Error('raw backend text'),{status:409,code:'api.history_sealing_not_discardable'})}});
+  await f.ctx.A.sealingDiscard(ID);await f.submit();
+  assert.equal(f.posts.length,1);assert.equal(f.last.querySelector('[data-error]').textContent,'这次备份现在不能丢弃。只有整理保存失败之后才能丢弃，请刷新后查看当前状态。');
+  assert.equal(f.last.isConnected,true);assert.deepEqual(sealingToasts(f),[]);assert.deepEqual(sealingFails(f),[]);
+  assert.equal(f.last.querySelector('[data-confirm]').disabled,false);f.workflow.dispose();
+});
+
+test('the history saving page shows the same card, an empty state, and stays quiet when background reads fail',async()=>{
+  const f=fixture({device:phone({sealing:seal('paused')})});
+  await f.ctx.OPEN.workflowSealing(ID);
+  assert.equal(f.S.st.at(-1).n,'workflowSealing');assert.ok(f.gets.includes('devices'));
+  const [title,body,options]=f.ctx.P.workflowSealing();
+  assert.equal(title,'整理保存');assert.equal(body,f.workflow.sealingStatus(ID));assert.equal(options.back,'概览');
+  delete f.S.devices[0].sealing;
+  const empty=f.ctx.P.workflowSealing()[1];
+  assert.ok(empty.includes('<p class="workflow-lead">这台设备没有等待整理保存的备份。</p>'));assert.deepEqual(sealingButtons(empty),[['sealingRefresh','刷新',true]]);assert.doesNotMatch(shownText(empty),SEALING_BANNED);
+  f.workflow.dispose();
+  let broken=false;
+  const quiet=fixture({device:phone({sealing:seal('running')}),get:route=>{if(broken&&route==='devices')throw Object.assign(new Error('offline'),{status:503})}});
+  broken=true;await quiet.ctx.OPEN.workflowSealing(ID);
+  assert.deepEqual(sealingFails(quiet),[],'background polling never opens an error dialog');assert.deepEqual(sealingToasts(quiet),[]);
+  // 用户自己点“刷新”读不到时才报错。
+  quiet.S.st.length=0;await quiet.ctx.A.sealingRefresh(ID);assert.deepEqual(sealingFails(quiet).map(e=>e.message),['offline']);
+  quiet.workflow.dispose();
+});
+
+test('the history saving page keeps reading only while work is in progress',async()=>{
+  const reads=f=>f.gets.filter(route=>route==='devices').length;
+  const running=fixture({device:phone({sealing:seal('running')})}),paused=fixture({device:phone({sealing:seal('paused')})});
+  await running.ctx.OPEN.workflowSealing(ID);await paused.ctx.OPEN.workflowSealing(ID);
+  assert.equal(reads(running),1);assert.equal(reads(paused),1);
+  await new Promise(resolve=>setTimeout(resolve,1250));
+  assert.ok(reads(running)>=2,'a running state is read again about once per second');assert.equal(reads(paused),1,'a paused state is not polled');
+  running.workflow.dispose();paused.workflow.dispose();const after=reads(running);
+  await new Promise(resolve=>setTimeout(resolve,1100));assert.equal(reads(running),after,'leaving stops the timer');
+});
+
+function sealingApp(device,tasks=[]){
+  const f=fixture({device,tasks}),p=appPages(f);
+  p.context.sealingProgressBrief=sealingBriefForTest;p.context.toasted=[];p.context.toast=text=>p.context.toasted.push(text);
+  Object.assign(p.S,{dev:ID,loaded:true,setDev:ID,set:f.S.set,devices:f.S.devices,tasks});
+  vm.runInContext(appSection('function locked(){','let settingsRequest='),p.context);
+  return {f,...p,busyDev:id=>vm.runInContext('busyDev',p.context)(id),locked:()=>vm.runInContext('locked()',p.context),toasted:p.context.toasted};
+}
+
+test('a device counts as busy exactly while history saving is queued, running, stopping or discarding',()=>{
+  for(const state of SEALING_STATES){
+    const a=sealingApp(phone({sealing:seal(state)}));
+    assert.equal(a.busyDev(ID),SEALING_RUNNING.includes(state),state);assert.equal(a.busyDev(OTHER),false,state);
+    // workflow.js 用同一套判定：忙的时候还原权限开关不可点。
+    assert.equal(/data-a="allowRestore:[^"]*"[^>]* disabled/.test(a.f.workflow.restoreStatus(a.f.S.devices[0])),SEALING_RUNNING.includes(state),state);
+    a.f.workflow.dispose();
+  }
+  const idle=sealingApp(phone());assert.equal(idle.busyDev(ID),false);idle.f.workflow.dispose();
+});
+
+test('pending history saving disables a new backup with the reason and blocks setting changes up front',()=>{
+  const reason='先处理下面这次备份的整理保存，才能开始新的备份。',blocked='先处理这次备份的整理保存，再修改此设备的设置。';
+  for(const state of SEALING_STATES){
+    const a=sealingApp(phone({sealing:seal(state)})),home=a.P.home()[1];
+    assert.match(home,/<button class="bt" data-a="backup" disabled>立即备份<\/button>/,state);assert.ok(home.includes(`<small>${reason}</small>`),state);
+    assert.ok(home.includes(a.f.workflow.sealingStatus(ID)),'the card is on the overview');
+    assert.ok(home.indexOf('class="hc"')<home.indexOf('class="workflow-status"'),'the card sits right below the hero');
+    assert.equal(a.locked(),true,state);assert.deepEqual([...a.toasted],[blocked],state);
+    assert.doesNotMatch(shownText(home.replace(/Phone &lt;&amp;&gt;/g,'')),/sealing|封存|事务|；/i,state);
+    a.f.workflow.dispose();
+  }
+  const free=sealingApp(phone()),home=free.P.home()[1];
+  assert.match(home,/<button class="bt" data-a="backup">立即备份<\/button>/);assert.doesNotMatch(home,/整理保存/);
+  assert.equal(free.locked(),false);assert.deepEqual([...free.toasted],[]);free.f.workflow.dispose();
+  assert.doesNotMatch(reason+blocked,SEALING_BANNED);
+});
+
+test('device card and task lists show history saving as a labelled row without a percentage',()=>{
+  const a=sealingApp(phone({sealing:seal('running',{phase:'verifying',scannedFiles:120,bytes:4096})}));
+  const cards=a.P.devs()[1];
+  assert.match(cards,/整理保存 · 核对文件<\/span><\/span>/);assert.ok(cards.includes(`已核对 120 个文件 · 已写入 ${bytes(4096)}`));
+  assert.match(cards,/<span class="pm run" aria-hidden="true"><i style="width:24%">/);assert.doesNotMatch(cards,/<b>\d+%<\/b>/);
+  for(const html of [a.P.tasks()[1],a.P.alltasks()[1]]){
+    assert.match(html,/整理保存/);assert.match(html,new RegExp('data-a="sealing:'+ID+'"'));assert.match(html,/核对文件/);assert.doesNotMatch(html,/\d%<\/span>/);
+  }
+  assert.ok(a.P.alltasks()[1].includes('Phone &lt;&amp;&gt;'),'the list across devices names the device');
+  a.f.S.devices[0].sealing=seal('paused');
+  assert.match(a.P.devs()[1],/整理保存 · 已暂停/);assert.doesNotMatch(a.P.devs()[1],/class="pm/);assert.match(a.P.tasks()[1],/已暂停/);
+  a.f.workflow.dispose();
+});
+
+test('a device without pending history saving renders exactly as it did before',()=>{
+  const render=device=>{const a=sealingApp(device),out=[a.P.home()[1],a.P.devs()[1],a.P.tasks()[1],a.P.alltasks()[1],a.f.workflow.sealingStatus(ID)];a.f.workflow.dispose();return out};
+  const plain=render(phone()),empty=render(phone({sealing:null}));
+  assert.deepEqual(empty,plain);assert.equal(plain[4],'');
+  for(const html of plain)assert.doesNotMatch(html,/整理保存|sealing|workflow-status/);
+});
+
+test('history saving strings in the three UI sources avoid the banned words and semicolons',async()=>{
+  const literal=/'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`/g;
+  const checked=[];
+  for(const name of ['workflow.js','app.js','task-view.js']){
+    const source=await readFile(new URL('../webui/js/'+name,import.meta.url),'utf8');
+    for(const match of source.matchAll(literal)){
+      const text=match[1]??match[2]??match[3];
+      if(!/整理保存|丢弃|没有保存成功|没完成的原因/.test(text)||!/^[^<>{}$=]*$/.test(text.replace(/\{\d\}/g,'')))continue;
+      checked.push(text);assert.doesNotMatch(text,/sealing|封存|事务|[;；]/i,name+': '+text);
+    }
+  }
+  assert.ok(checked.length>=20,'the scan found the history saving copy: '+checked.length);
+  for(const [,,lead,step,detail] of sealingCopy)for(const text of [lead,step,detail])assert.doesNotMatch(text,SEALING_BANNED);
 });
